@@ -345,3 +345,59 @@ func TestOperatorConfig_WaitForGreetingCountsAsAKind(t *testing.T) {
 		t.Errorf("expected multiple-kinds diag naming wait_for_greeting, got:\n%+v", OperatorConfig(cfg))
 	}
 }
+
+// TestOperatorConfig_TrunkNationalFormat — the carrier number format
+// is optional (absent or empty country_code = no conversion); when set
+// it must be digits only, the country code must not start with 0, and
+// the two prefixes must differ so "starts with international prefix"
+// and "starts with national prefix" stay distinguishable.
+func TestOperatorConfig_TrunkNationalFormat(t *testing.T) {
+	cases := []struct {
+		name      string
+		nf        *sipmeshapiv1.NationalFormat
+		wantErr   string // substring of the expected diagnostic; "" = valid
+		wantField string // JSON-pointer suffix under /trunks/0/national_format
+	}{
+		{name: "absent"},
+		{name: "empty country code means no conversion", nf: &sipmeshapiv1.NationalFormat{NationalPrefix: "0", InternationalPrefix: "0"}},
+		{name: "ukraine 380/0/00", nf: &sipmeshapiv1.NationalFormat{CountryCode: "380", NationalPrefix: "0", InternationalPrefix: "00"}},
+		{name: "no international prefix", nf: &sipmeshapiv1.NationalFormat{CountryCode: "44", NationalPrefix: "0"}},
+		{name: "non-digit country code", nf: &sipmeshapiv1.NationalFormat{CountryCode: "38a", NationalPrefix: "0"}, wantErr: "national_format.country_code must be 1-3 digits and must not start with 0", wantField: "country_code"},
+		{name: "country code with a leading zero", nf: &sipmeshapiv1.NationalFormat{CountryCode: "038", NationalPrefix: "0"}, wantErr: "national_format.country_code must be 1-3 digits and must not start with 0", wantField: "country_code"},
+		{name: "4-digit country code", nf: &sipmeshapiv1.NationalFormat{CountryCode: "3801", NationalPrefix: "0"}, wantErr: "national_format.country_code must be 1-3 digits and must not start with 0", wantField: "country_code"},
+		{name: "4-digit national prefix", nf: &sipmeshapiv1.NationalFormat{CountryCode: "380", NationalPrefix: "0000"}, wantErr: "national_format.national_prefix must be 0-3 digits", wantField: "national_prefix"},
+		{name: "non-digit international prefix", nf: &sipmeshapiv1.NationalFormat{CountryCode: "380", NationalPrefix: "0", InternationalPrefix: "+"}, wantErr: "national_format.international_prefix must be 0-3 digits", wantField: "international_prefix"},
+		{name: "identical prefixes", nf: &sipmeshapiv1.NationalFormat{CountryCode: "380", NationalPrefix: "0", InternationalPrefix: "0"}, wantErr: "national_format.national_prefix and international_prefix must differ", wantField: "international_prefix"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := &sipmeshapiv1.OperatorConfig{
+				Trunks: []*sipmeshapiv1.Trunk{{
+					Id:             "ua-carrier",
+					Kind:           sipmeshapiv1.Trunk_KIND_PEER,
+					AllowedIps:     []string{"192.0.2.10"},
+					NationalFormat: tc.nf,
+				}},
+			}
+			diags := OperatorConfig(cfg)
+			if tc.wantErr == "" {
+				for _, d := range diags {
+					t.Errorf("unexpected diag: %s @ %s", d.GetMessage(), d.GetFieldPath())
+				}
+				return
+			}
+			var found bool
+			for _, d := range diags {
+				if strings.Contains(d.GetMessage(), tc.wantErr) {
+					found = true
+					if want := "/trunks/0/national_format/" + tc.wantField; d.GetFieldPath() != want {
+						t.Errorf("field path = %q, want %q", d.GetFieldPath(), want)
+					}
+				}
+			}
+			if !found {
+				t.Errorf("expected %q diag, got:\n%+v", tc.wantErr, diags)
+			}
+		})
+	}
+}

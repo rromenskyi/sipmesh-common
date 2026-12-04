@@ -445,6 +445,13 @@ message Trunk {
   // already-working call. Backend fills these from dids.trunk_wire_id;
   // sipmesh matches +-tolerantly (carrier may stamp bare national).
   repeated string inbound_dids = 60;
+  // Carrier number format: lets a carrier that speaks national form
+  // (0XXXXXXXXX) on the wire talk to a platform that is E.164 inside.
+  // Applies on carrier kinds only (KIND_REGISTER_OUTBOUND, KIND_PEER);
+  // KIND_REGISTER_INBOUND (softphones) is never converted. Absent, or
+  // set with an empty country_code, means "no conversion" (pre-field
+  // behaviour). See NationalFormat for the rules.
+  NationalFormat national_format = 61;
   // IPv6 vs IPv4 outbound preference.
   repeated string outbound_family_preference = 55;
 
@@ -582,6 +589,47 @@ message InboundOutboundRoute {
 message DialedRewrite {
   string match   = 1;  // RE2 pattern
   string replace = 2;  // substitute (supports $1, $2 capture refs)
+}
+
+// NationalFormat is a carrier trunk's number dialect. With it set,
+// the engine translates numbers at the trunk boundary: the carrier
+// sees its national form, the rest of the platform keeps E.164.
+//
+// Inbound (carrier -> us), for the dialed number and the caller:
+//   1. already starts with "+"                -> unchanged;
+//   2. starts with international_prefix (when set) -> "+" + rest
+//      (checked before the national prefix: "00" also starts with "0");
+//   3. starts with national_prefix            -> "+" + country_code + rest;
+//   4. otherwise the pre-field behaviour holds (the dialed number gets
+//      "+" prepended, the caller is left as-is).
+//
+// Outbound (us -> carrier), for the dialed number and the presented
+// caller-ID (From or P-Asserted-Identity, per caller_id_mode):
+//   1. "+" + country_code + rest -> national_prefix + rest;
+//   2. any other "+X..."         -> international_prefix + "X..." when
+//      international_prefix is set, otherwise unchanged;
+//   3. no "+"                    -> unchanged.
+// The outbound conversion runs before Trunk.outbound_dialed_rewrite.
+// Call records keep caller and callee in E.164.
+//
+// Only all-digit user-parts (optionally "+"-led) are converted;
+// "Anonymous", alphanumeric and empty user-parts pass through.
+//
+// Example, 380 / 0 / 00 (Ukraine):
+//   in,  dialed    0443904300    -> +380443904300
+//   in,  caller    0501234567    -> +380501234567
+//   in,  caller    0012125551234 -> +12125551234
+//   out, dialed    +380501234567 -> 0501234567
+//   out, caller-ID +380443904300 -> 0443904300
+//   out, dialed    +12125551234  -> 0012125551234
+//
+// Validation (when country_code is non-empty): country_code is 1-3
+// digits and does not start with "0"; each prefix is 0-3 digits;
+// when both prefixes are set they differ.
+message NationalFormat {
+  string country_code         = 1;  // e.g. "380"; empty = no conversion
+  string national_prefix      = 2;  // e.g. "0"
+  string international_prefix = 3;  // e.g. "00"; optional
 }
 
 // ============================================================

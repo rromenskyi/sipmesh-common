@@ -277,6 +277,8 @@ func OperatorConfig(cfg *sipmeshapiv1.OperatorConfig) []*sipmeshapiv1.ConfigDiag
 			}
 		}
 
+		validateNationalFormat(t.GetNationalFormat(), jsonPointer("trunks", i, "national_format"), &out)
+
 		for j, or := range t.GetOutboundRoutes() {
 			if or.GetTrunk() != "" {
 				if _, ok := trunkIDs[or.GetTrunk()]; !ok {
@@ -968,4 +970,49 @@ func itoa(n int) string {
 		buf[i] = '-'
 	}
 	return string(buf[i:])
+}
+
+// nationalFormatCountryCodeRe / nationalFormatPrefixRe are the shapes
+// a trunk's national_format fields must have: short digit strings, so
+// the engine can treat them as plain number prefixes. A country code
+// never starts with 0 (that digit is a national / international prefix).
+var (
+	nationalFormatCountryCodeRe = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
+	nationalFormatPrefixRe      = regexp.MustCompile(`^[0-9]{0,3}$`)
+)
+
+// validateNationalFormat checks a trunk's carrier number format. An
+// absent message or an empty country_code means "no conversion" and is
+// always valid.
+func validateNationalFormat(nf *sipmeshapiv1.NationalFormat, path string, out *[]*sipmeshapiv1.ConfigDiagnostic) {
+	cc := nf.GetCountryCode()
+	if cc == "" {
+		return
+	}
+	if !nationalFormatCountryCodeRe.MatchString(cc) {
+		*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
+			Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
+			Message:   "national_format.country_code must be 1-3 digits and must not start with 0 (got \"" + cc + "\")",
+			FieldPath: path + "/country_code",
+		})
+	}
+	for _, p := range []struct{ name, value string }{
+		{"national_prefix", nf.GetNationalPrefix()},
+		{"international_prefix", nf.GetInternationalPrefix()},
+	} {
+		if !nationalFormatPrefixRe.MatchString(p.value) {
+			*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
+				Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
+				Message:   "national_format." + p.name + " must be 0-3 digits (got \"" + p.value + "\")",
+				FieldPath: path + "/" + p.name,
+			})
+		}
+	}
+	if np, ip := nf.GetNationalPrefix(), nf.GetInternationalPrefix(); np != "" && np == ip {
+		*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
+			Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
+			Message:   "national_format.national_prefix and international_prefix must differ (both are \"" + np + "\")",
+			FieldPath: path + "/international_prefix",
+		})
+	}
 }

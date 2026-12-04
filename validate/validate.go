@@ -972,6 +972,15 @@ func itoa(n int) string {
 	return string(buf[i:])
 }
 
+// nationalFormatCountryCodeRe / nationalFormatPrefixRe are the shapes
+// a trunk's national_format fields must have: short digit strings, so
+// the engine can treat them as plain number prefixes. A country code
+// never starts with 0 (that digit is a national / international prefix).
+var (
+	nationalFormatCountryCodeRe = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
+	nationalFormatPrefixRe      = regexp.MustCompile(`^[0-9]{0,3}$`)
+)
+
 // validateNationalFormat checks a trunk's carrier number format. An
 // absent message or an empty country_code means "no conversion" and is
 // always valid.
@@ -980,16 +989,10 @@ func validateNationalFormat(nf *sipmeshapiv1.NationalFormat, path string, out *[
 	if cc == "" {
 		return
 	}
-	if !isDigits(cc, 1, 3) {
+	if !nationalFormatCountryCodeRe.MatchString(cc) {
 		*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
 			Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
-			Message:   "national_format.country_code must be 1-3 digits, got " + cc,
-			FieldPath: path + "/country_code",
-		})
-	} else if cc[0] == '0' {
-		*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
-			Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
-			Message:   "national_format.country_code must not start with 0, got " + cc,
+			Message:   "national_format.country_code must be 1-3 digits and must not start with 0 (got \"" + cc + "\")",
 			FieldPath: path + "/country_code",
 		})
 	}
@@ -997,10 +1000,10 @@ func validateNationalFormat(nf *sipmeshapiv1.NationalFormat, path string, out *[
 		{"national_prefix", nf.GetNationalPrefix()},
 		{"international_prefix", nf.GetInternationalPrefix()},
 	} {
-		if !isDigits(p.value, 0, 3) {
+		if !nationalFormatPrefixRe.MatchString(p.value) {
 			*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
 				Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
-				Message:   "national_format." + p.name + " must be 0-3 digits, got " + p.value,
+				Message:   "national_format." + p.name + " must be 0-3 digits (got \"" + p.value + "\")",
 				FieldPath: path + "/" + p.name,
 			})
 		}
@@ -1008,21 +1011,8 @@ func validateNationalFormat(nf *sipmeshapiv1.NationalFormat, path string, out *[
 	if np, ip := nf.GetNationalPrefix(), nf.GetInternationalPrefix(); np != "" && np == ip {
 		*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
 			Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
-			Message:   "national_format.national_prefix and international_prefix must differ, both are " + np,
+			Message:   "national_format.national_prefix and international_prefix must differ (both are \"" + np + "\")",
 			FieldPath: path + "/international_prefix",
 		})
 	}
-}
-
-// isDigits reports whether s is between minLen and maxLen ASCII digits.
-func isDigits(s string, minLen, maxLen int) bool {
-	if len(s) < minLen || len(s) > maxLen {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

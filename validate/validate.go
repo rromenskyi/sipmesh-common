@@ -750,6 +750,36 @@ func validateStepDiscriminators(s *sipmeshapiv1.PipelineStep, path string, out *
 				FieldPath: path + "/dial",
 			})
 		}
+		if len(d.GetOperatorUsers()) > 0 && d.GetOperatorGroupTrunk() == "" {
+			*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
+				Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
+				Message:   "dial step operator_users requires operator_group_trunk (the list narrows that trunk's fan-out)",
+				FieldPath: path + "/dial/operator_users",
+			})
+		}
+		// A user the trunk doesn't know is deliberately not an error (unlike
+		// in Trunk.operator_group): one disabled softphone must not get the
+		// whole config rejected. The engine skips such users.
+		seenOperator := make(map[string]int, len(d.GetOperatorUsers()))
+		for k, u := range d.GetOperatorUsers() {
+			if u == "" {
+				*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
+					Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
+					Message:   "dial step operator_users entry is empty",
+					FieldPath: path + "/dial/operator_users/" + itoa(k),
+				})
+				continue
+			}
+			if prev, ok := seenOperator[u]; ok {
+				*out = append(*out, &sipmeshapiv1.ConfigDiagnostic{
+					Severity:  sipmeshapiv1.ConfigDiagnostic_SEVERITY_ERROR,
+					Message:   "dial step has duplicate operator_users entry " + u + " (also at " + itoa(prev) + ")",
+					FieldPath: path + "/dial/operator_users/" + itoa(k),
+				})
+				continue
+			}
+			seenOperator[u] = k
+		}
 		if w := d.GetWaiting(); w != nil &&
 			w.GetMode() == sipmeshapiv1.WaitingPolicy_MODE_MUSIC &&
 			w.GetMohClip() == "" {

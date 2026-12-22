@@ -4581,7 +4581,7 @@ type DialStep struct {
 	//  1. operator_group_trunk set → hunt-group fan-out
 	//     (callee + trunk MUST be empty; the trunk's
 	//     operator_group bindings define the parallel-INVITE
-	//     target set).
+	//     target set, optionally narrowed by operator_users).
 	//  2. operator_group_trunk empty → direct dial
 	//     (callee REQUIRED; trunk OPTIONAL — when set, picks a
 	//     specific outbound transit; when empty, originator
@@ -4618,7 +4618,24 @@ type DialStep struct {
 	// routed through shared trunks. Engine doesn't enforce this
 	// today (single-tenant operating model); the authorizer hook
 	// is the right place when tenant-isolation lands.
-	CallerId      *CallerID `protobuf:"bytes,4,opt,name=caller_id,json=callerId,proto3" json:"caller_id,omitempty"`
+	CallerId *CallerID `protobuf:"bytes,4,opt,name=caller_id,json=callerId,proto3" json:"caller_id,omitempty"`
+	// operator_users narrows the hunt-group fan-out to these users of
+	// operator_group_trunk (InboundAuthUser.user values). Allowed only
+	// together with operator_group_trunk; entries are non-empty and
+	// unique.
+	//
+	// Empty = everyone the trunk's fan-out rings: Trunk.operator_group,
+	// or all inbound_auth users when that is empty.
+	// Non-empty = only the listed users, and it NEVER widens to everyone:
+	// a user who is unknown to the trunk, outside its operator_group or
+	// without a registered device is skipped, and when nobody on the list
+	// can be reached the dial ends with 480 and the pipeline goes on.
+	//
+	// An unknown user is not a config error, so one disabled softphone
+	// can't get the whole config rejected. For the same reason a config
+	// author whose selection has become unreachable must keep its entries
+	// here: dropping the last one turns "nobody" into "everyone".
+	OperatorUsers []string `protobuf:"bytes,5,rep,name=operator_users,json=operatorUsers,proto3" json:"operator_users,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4691,6 +4708,13 @@ func (x *DialStep) GetBackground() bool {
 func (x *DialStep) GetCallerId() *CallerID {
 	if x != nil {
 		return x.CallerId
+	}
+	return nil
+}
+
+func (x *DialStep) GetOperatorUsers() []string {
+	if x != nil {
+		return x.OperatorUsers
 	}
 	return nil
 }
@@ -9670,7 +9694,7 @@ const file_sipmesh_api_v1_operatorapi_proto_rawDesc = "" +
 	"\x06volume\x18\x03 \x01(\x02R\x06volume\"[\n" +
 	"\"ConverseStepInterruptOnCustomField\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12#\n" +
-	"\rvalue_pattern\x18\x02 \x01(\tR\fvaluePattern\"\xfa\x01\n" +
+	"\rvalue_pattern\x18\x02 \x01(\tR\fvaluePattern\"\xa1\x02\n" +
 	"\bDialStep\x120\n" +
 	"\x14operator_group_trunk\x18\x01 \x01(\tR\x12operatorGroupTrunk\x12\x14\n" +
 	"\x05trunk\x18\x02 \x01(\tR\x05trunk\x12\x16\n" +
@@ -9680,7 +9704,8 @@ const file_sipmesh_api_v1_operatorapi_proto_rawDesc = "" +
 	"\n" +
 	"background\x18\v \x01(\bR\n" +
 	"background\x125\n" +
-	"\tcaller_id\x18\x04 \x01(\v2\x18.sipmesh.api.v1.CallerIDR\bcallerId\"\xde\x01\n" +
+	"\tcaller_id\x18\x04 \x01(\v2\x18.sipmesh.api.v1.CallerIDR\bcallerId\x12%\n" +
+	"\x0eoperator_users\x18\x05 \x03(\tR\roperatorUsers\"\xde\x01\n" +
 	"\rWaitingPolicy\x126\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\".sipmesh.api.v1.WaitingPolicy.ModeR\x04mode\x12'\n" +
 	"\x0fringback_region\x18\x02 \x01(\tR\x0eringbackRegion\x12\x19\n" +

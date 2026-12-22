@@ -155,6 +155,21 @@ message AllocateCallRequest {
   // for outbound STUN signing today (RFC 8445 §6.1.4).
   string remote_ice_ufrag = 14;
   string remote_ice_pwd   = 15;
+
+  // Set on a call that an operator places: who placed it, and the call
+  // reference from its dial permit (see CallEvent.call_ref). Stored on
+  // the dialog row like trunk_id, so CallSummary has them from
+  // allocation on. Unset / empty on every other call.
+  CallOperator operator = 16;
+  string       call_ref = 17;
+  // parent_call_id is the internal_call_id of the call this leg is
+  // dialed for (OriginateCallRequest.parent_call_id). Stored on the
+  // dialog row. Empty = the call stands on its own.
+  string parent_call_id = 18;
+  // caller_display_name is the display name from the caller's From
+  // header; caller_uri carries none. Passed on to Edge.StartCall.
+  // Empty = the caller sent no name or is hidden.
+  string caller_display_name = 19;
 }
 
 message AllocateCallResponse {
@@ -411,6 +426,10 @@ message StartCallRequest {
   // the scheduler has no callee — edge then keeps the recording local,
   // same as the prior behaviour.
   string called_uri = 13;
+  // caller_display_name mirrors AllocateCallRequest.caller_display_name.
+  // The edge needs it to tell an operator who is calling when it dials
+  // one (OriginateCallRequest.caller_display_name).
+  string caller_display_name = 14;
 }
 message StartCallResponse {
   // Port the edge bound for this call, picked from its local pool.
@@ -576,9 +595,32 @@ message WorkerAck {
   string reject_reason  = 2;
 }
 
+// CallOperator names an operator's softphone: a user of a
+// register_inbound trunk. Always complete — a message that can't name
+// both leaves the whole field unset.
+message CallOperator {
+  string trunk_id = 1;  // the register_inbound trunk
+  string user     = 2;  // InboundAuthUser.user on that trunk
+}
+
 message CallEvent {
   string                         internal_call_id = 1;
   google.protobuf.Timestamp      ts               = 2;
+  // operator is who handled this call: on a caller's call, the operator
+  // whose device answered the fan-out; on a call an operator placed,
+  // the one who placed it. It is a property of the call, not of the
+  // event kind: a caller's call is usually answered by a pipeline long
+  // before an operator picks up, so its CallAnswered may lack it while
+  // later events have it.
+  // Unset = this event doesn't say (no operator yet, or the emitter
+  // doesn't know). It never clears an operator named by another event.
+  CallOperator                   operator         = 3;
+  // call_ref is the opaque reference from the call's dial permit: the
+  // signed, single-use token that lets an operator's softphone call a
+  // phone number. Echoed unchanged so the permit's issuer can match the
+  // call to what it authorised; the engine never interprets it. Empty =
+  // this event doesn't say; same rule as operator.
+  string                         call_ref         = 4;
   oneof kind {
     CallStarted          started          = 10;
     CallAnswered         answered         = 11;
@@ -825,6 +867,14 @@ message CallSummary {
   // direction is "inbound" / "outbound" (the dialog row's Direction).
   // Empty when unset on the dialog row.
   string direction          = 11;
+  // operator / call_ref: who handled the call and the dial permit's
+  // reference, as on CallEvent. Unset / empty = none so far.
+  CallOperator operator     = 12;
+  string call_ref           = 13;
+  // parent_call_id is set on a leg dialed for another call, e.g. an
+  // operator's leg of a caller's call. Such a leg is part of its
+  // parent's conversation, not a call of its own.
+  string parent_call_id     = 14;
 }
 
 message DescribeCallRequest  { string internal_call_id = 1; }
@@ -1091,6 +1141,32 @@ message OriginateCallRequest {
   // TIMEOUT, default 60s on the proxy). Capped at 5min on the
   // server side — anything longer is a config bug.
   uint32 invite_timeout_ms = 8;
+
+  // operator_users narrows the operator_group_trunk fan-out to these
+  // users of that trunk; ignored when operator_group_trunk is empty.
+  // Empty = everyone the trunk's fan-out rings (its operator_group).
+  // Non-empty = only the listed users, NEVER widened to everyone: a
+  // user who is unknown, outside operator_group or not registered is
+  // skipped, and when nobody is left the response is 480.
+  // See operatorapi.v1.DialStep.operator_users.
+  repeated string operator_users = 9;
+
+  // parent_call_id is the internal_call_id of the call this leg is
+  // dialed for (the caller's call running the DialStep). The operator's
+  // INVITE carries it so their softphone can look up who is calling.
+  // Empty = no parent call.
+  string parent_call_id = 10;
+
+  // caller_number / caller_display_name identify the real caller of the
+  // parent call, for the operator's leg to show. Unlike caller_id_user /
+  // caller_id_display they don't choose an identity to present to a
+  // carrier, and they are ignored on a carrier leg.
+  // caller_number is the number as the parent call received it, E.164
+  // or not. Both empty = the caller is hidden, or the requester doesn't
+  // know them (including one that predates these fields); either way
+  // the operator's leg must not reveal a number from anywhere else.
+  string caller_number       = 11;
+  string caller_display_name = 12;
 }
 
 message OriginateCallResponse {
@@ -1109,6 +1185,9 @@ message OriginateCallResponse {
   // a failed dial (busy, unavailable, timeout) to whatever placed it.
   // Empty when nothing was allocated (transit, or failure before alloc).
   string allocated_call_id = 5;
+  // The operator whose device won an operator_group_trunk fan-out. Unset
+  // when nobody answered and on a single origination.
+  CallOperator answered_by = 6;
 }
 
 // GetCPSStatusRequest is empty — the proxy reports every carrier IP

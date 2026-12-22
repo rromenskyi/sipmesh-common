@@ -397,7 +397,7 @@ func (x TransferCallRequest_Mode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TransferCallRequest_Mode.Descriptor instead.
 func (TransferCallRequest_Mode) EnumDescriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{61, 0}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{62, 0}
 }
 
 type ChatMessage_Role int32
@@ -449,7 +449,7 @@ func (x ChatMessage_Role) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ChatMessage_Role.Descriptor instead.
 func (ChatMessage_Role) EnumDescriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{80, 0}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{81, 0}
 }
 
 type AllocateCallRequest struct {
@@ -519,8 +519,22 @@ type AllocateCallRequest struct {
 	// for outbound STUN signing today (RFC 8445 §6.1.4).
 	RemoteIceUfrag string `protobuf:"bytes,14,opt,name=remote_ice_ufrag,json=remoteIceUfrag,proto3" json:"remote_ice_ufrag,omitempty"`
 	RemoteIcePwd   string `protobuf:"bytes,15,opt,name=remote_ice_pwd,json=remoteIcePwd,proto3" json:"remote_ice_pwd,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Set on a call that an operator places: who placed it, and the call
+	// reference from its dial permit (see CallEvent.call_ref). Stored on
+	// the dialog row like trunk_id, so CallSummary has them from
+	// allocation on. Unset / empty on every other call.
+	Operator *CallOperator `protobuf:"bytes,16,opt,name=operator,proto3" json:"operator,omitempty"`
+	CallRef  string        `protobuf:"bytes,17,opt,name=call_ref,json=callRef,proto3" json:"call_ref,omitempty"`
+	// parent_call_id is the internal_call_id of the call this leg is
+	// dialed for (OriginateCallRequest.parent_call_id). Stored on the
+	// dialog row. Empty = the call stands on its own.
+	ParentCallId string `protobuf:"bytes,18,opt,name=parent_call_id,json=parentCallId,proto3" json:"parent_call_id,omitempty"`
+	// caller_display_name is the display name from the caller's From
+	// header; caller_uri carries none. Passed on to Edge.StartCall.
+	// Empty = the caller sent no name or is hidden.
+	CallerDisplayName string `protobuf:"bytes,19,opt,name=caller_display_name,json=callerDisplayName,proto3" json:"caller_display_name,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AllocateCallRequest) Reset() {
@@ -647,6 +661,34 @@ func (x *AllocateCallRequest) GetRemoteIceUfrag() string {
 func (x *AllocateCallRequest) GetRemoteIcePwd() string {
 	if x != nil {
 		return x.RemoteIcePwd
+	}
+	return ""
+}
+
+func (x *AllocateCallRequest) GetOperator() *CallOperator {
+	if x != nil {
+		return x.Operator
+	}
+	return nil
+}
+
+func (x *AllocateCallRequest) GetCallRef() string {
+	if x != nil {
+		return x.CallRef
+	}
+	return ""
+}
+
+func (x *AllocateCallRequest) GetParentCallId() string {
+	if x != nil {
+		return x.ParentCallId
+	}
+	return ""
+}
+
+func (x *AllocateCallRequest) GetCallerDisplayName() string {
+	if x != nil {
+		return x.CallerDisplayName
 	}
 	return ""
 }
@@ -1561,9 +1603,13 @@ type StartCallRequest struct {
 	// GCS upload always no-op'd (fail-closed) on inbound calls. Empty when
 	// the scheduler has no callee — edge then keeps the recording local,
 	// same as the prior behaviour.
-	CalledUri     string `protobuf:"bytes,13,opt,name=called_uri,json=calledUri,proto3" json:"called_uri,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CalledUri string `protobuf:"bytes,13,opt,name=called_uri,json=calledUri,proto3" json:"called_uri,omitempty"`
+	// caller_display_name mirrors AllocateCallRequest.caller_display_name.
+	// The edge needs it to tell an operator who is calling when it dials
+	// one (OriginateCallRequest.caller_display_name).
+	CallerDisplayName string `protobuf:"bytes,14,opt,name=caller_display_name,json=callerDisplayName,proto3" json:"caller_display_name,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *StartCallRequest) Reset() {
@@ -1676,6 +1722,13 @@ func (x *StartCallRequest) GetRemoteIcePwd() string {
 func (x *StartCallRequest) GetCalledUri() string {
 	if x != nil {
 		return x.CalledUri
+	}
+	return ""
+}
+
+func (x *StartCallRequest) GetCallerDisplayName() string {
+	if x != nil {
+		return x.CallerDisplayName
 	}
 	return ""
 }
@@ -2729,10 +2782,80 @@ func (x *WorkerAck) GetRejectReason() string {
 	return ""
 }
 
+// CallOperator names an operator's softphone: a user of a
+// register_inbound trunk. Always complete — a message that can't name
+// both leaves the whole field unset.
+type CallOperator struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TrunkId       string                 `protobuf:"bytes,1,opt,name=trunk_id,json=trunkId,proto3" json:"trunk_id,omitempty"` // the register_inbound trunk
+	User          string                 `protobuf:"bytes,2,opt,name=user,proto3" json:"user,omitempty"`                      // InboundAuthUser.user on that trunk
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallOperator) Reset() {
+	*x = CallOperator{}
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallOperator) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallOperator) ProtoMessage() {}
+
+func (x *CallOperator) ProtoReflect() protoreflect.Message {
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallOperator.ProtoReflect.Descriptor instead.
+func (*CallOperator) Descriptor() ([]byte, []int) {
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *CallOperator) GetTrunkId() string {
+	if x != nil {
+		return x.TrunkId
+	}
+	return ""
+}
+
+func (x *CallOperator) GetUser() string {
+	if x != nil {
+		return x.User
+	}
+	return ""
+}
+
 type CallEvent struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	InternalCallId string                 `protobuf:"bytes,1,opt,name=internal_call_id,json=internalCallId,proto3" json:"internal_call_id,omitempty"`
 	Ts             *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=ts,proto3" json:"ts,omitempty"`
+	// operator is who handled this call: on a caller's call, the operator
+	// whose device answered the fan-out; on a call an operator placed,
+	// the one who placed it. It is a property of the call, not of the
+	// event kind: a caller's call is usually answered by a pipeline long
+	// before an operator picks up, so its CallAnswered may lack it while
+	// later events have it.
+	// Unset = this event doesn't say (no operator yet, or the emitter
+	// doesn't know). It never clears an operator named by another event.
+	Operator *CallOperator `protobuf:"bytes,3,opt,name=operator,proto3" json:"operator,omitempty"`
+	// call_ref is the opaque reference from the call's dial permit: the
+	// signed, single-use token that lets an operator's softphone call a
+	// phone number. Echoed unchanged so the permit's issuer can match the
+	// call to what it authorised; the engine never interprets it. Empty =
+	// this event doesn't say; same rule as operator.
+	CallRef string `protobuf:"bytes,4,opt,name=call_ref,json=callRef,proto3" json:"call_ref,omitempty"`
 	// Types that are valid to be assigned to Kind:
 	//
 	//	*CallEvent_Started
@@ -2749,7 +2872,7 @@ type CallEvent struct {
 
 func (x *CallEvent) Reset() {
 	*x = CallEvent{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[35]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2761,7 +2884,7 @@ func (x *CallEvent) String() string {
 func (*CallEvent) ProtoMessage() {}
 
 func (x *CallEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[35]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2774,7 +2897,7 @@ func (x *CallEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallEvent.ProtoReflect.Descriptor instead.
 func (*CallEvent) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{35}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CallEvent) GetInternalCallId() string {
@@ -2789,6 +2912,20 @@ func (x *CallEvent) GetTs() *timestamppb.Timestamp {
 		return x.Ts
 	}
 	return nil
+}
+
+func (x *CallEvent) GetOperator() *CallOperator {
+	if x != nil {
+		return x.Operator
+	}
+	return nil
+}
+
+func (x *CallEvent) GetCallRef() string {
+	if x != nil {
+		return x.CallRef
+	}
+	return ""
 }
 
 func (x *CallEvent) GetKind() isCallEvent_Kind {
@@ -2930,7 +3067,7 @@ type DialogAction struct {
 
 func (x *DialogAction) Reset() {
 	*x = DialogAction{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[36]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2942,7 +3079,7 @@ func (x *DialogAction) String() string {
 func (*DialogAction) ProtoMessage() {}
 
 func (x *DialogAction) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[36]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2955,7 +3092,7 @@ func (x *DialogAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DialogAction.ProtoReflect.Descriptor instead.
 func (*DialogAction) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{36}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *DialogAction) GetKind() isDialogAction_Kind {
@@ -3000,7 +3137,7 @@ type DialogHangup struct {
 
 func (x *DialogHangup) Reset() {
 	*x = DialogHangup{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[37]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3012,7 +3149,7 @@ func (x *DialogHangup) String() string {
 func (*DialogHangup) ProtoMessage() {}
 
 func (x *DialogHangup) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[37]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3025,7 +3162,7 @@ func (x *DialogHangup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DialogHangup.ProtoReflect.Descriptor instead.
 func (*DialogHangup) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{37}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DialogHangup) GetReason() string {
@@ -3043,7 +3180,7 @@ type CallStarted struct {
 
 func (x *CallStarted) Reset() {
 	*x = CallStarted{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[38]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3055,7 +3192,7 @@ func (x *CallStarted) String() string {
 func (*CallStarted) ProtoMessage() {}
 
 func (x *CallStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[38]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3068,7 +3205,7 @@ func (x *CallStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallStarted.ProtoReflect.Descriptor instead.
 func (*CallStarted) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{38}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{39}
 }
 
 type CallAnswered struct {
@@ -3087,7 +3224,7 @@ type CallAnswered struct {
 
 func (x *CallAnswered) Reset() {
 	*x = CallAnswered{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[39]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3099,7 +3236,7 @@ func (x *CallAnswered) String() string {
 func (*CallAnswered) ProtoMessage() {}
 
 func (x *CallAnswered) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[39]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3112,7 +3249,7 @@ func (x *CallAnswered) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallAnswered.ProtoReflect.Descriptor instead.
 func (*CallAnswered) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{39}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CallAnswered) GetPddMs() uint32 {
@@ -3192,7 +3329,7 @@ type CallRecordingDone struct {
 
 func (x *CallRecordingDone) Reset() {
 	*x = CallRecordingDone{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[40]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3204,7 +3341,7 @@ func (x *CallRecordingDone) String() string {
 func (*CallRecordingDone) ProtoMessage() {}
 
 func (x *CallRecordingDone) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[40]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3217,7 +3354,7 @@ func (x *CallRecordingDone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRecordingDone.ProtoReflect.Descriptor instead.
 func (*CallRecordingDone) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{40}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CallRecordingDone) GetUri() string {
@@ -3311,7 +3448,7 @@ type CallEnded struct {
 
 func (x *CallEnded) Reset() {
 	*x = CallEnded{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[41]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3323,7 +3460,7 @@ func (x *CallEnded) String() string {
 func (*CallEnded) ProtoMessage() {}
 
 func (x *CallEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[41]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3336,7 +3473,7 @@ func (x *CallEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallEnded.ProtoReflect.Descriptor instead.
 func (*CallEnded) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{41}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CallEnded) GetReason() string {
@@ -3417,7 +3554,7 @@ type CallEventsAck struct {
 
 func (x *CallEventsAck) Reset() {
 	*x = CallEventsAck{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[42]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3429,7 +3566,7 @@ func (x *CallEventsAck) String() string {
 func (*CallEventsAck) ProtoMessage() {}
 
 func (x *CallEventsAck) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[42]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3442,7 +3579,7 @@ func (x *CallEventsAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallEventsAck.ProtoReflect.Descriptor instead.
 func (*CallEventsAck) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{42}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{43}
 }
 
 type AdminTapCallRequest struct {
@@ -3454,7 +3591,7 @@ type AdminTapCallRequest struct {
 
 func (x *AdminTapCallRequest) Reset() {
 	*x = AdminTapCallRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[43]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3466,7 +3603,7 @@ func (x *AdminTapCallRequest) String() string {
 func (*AdminTapCallRequest) ProtoMessage() {}
 
 func (x *AdminTapCallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[43]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3479,7 +3616,7 @@ func (x *AdminTapCallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminTapCallRequest.ProtoReflect.Descriptor instead.
 func (*AdminTapCallRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{43}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *AdminTapCallRequest) GetInternalCallId() string {
@@ -3499,7 +3636,7 @@ type SipTraceRequest struct {
 
 func (x *SipTraceRequest) Reset() {
 	*x = SipTraceRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[44]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3511,7 +3648,7 @@ func (x *SipTraceRequest) String() string {
 func (*SipTraceRequest) ProtoMessage() {}
 
 func (x *SipTraceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[44]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3524,7 +3661,7 @@ func (x *SipTraceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SipTraceRequest.ProtoReflect.Descriptor instead.
 func (*SipTraceRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{44}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SipTraceRequest) GetCallId() string {
@@ -3554,7 +3691,7 @@ type SipTraceMessage struct {
 
 func (x *SipTraceMessage) Reset() {
 	*x = SipTraceMessage{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[45]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3566,7 +3703,7 @@ func (x *SipTraceMessage) String() string {
 func (*SipTraceMessage) ProtoMessage() {}
 
 func (x *SipTraceMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[45]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3579,7 +3716,7 @@ func (x *SipTraceMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SipTraceMessage.ProtoReflect.Descriptor instead.
 func (*SipTraceMessage) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{45}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SipTraceMessage) GetTsUnixNs() int64 {
@@ -3630,7 +3767,7 @@ type SubscribeEventsRequest struct {
 
 func (x *SubscribeEventsRequest) Reset() {
 	*x = SubscribeEventsRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[46]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3642,7 +3779,7 @@ func (x *SubscribeEventsRequest) String() string {
 func (*SubscribeEventsRequest) ProtoMessage() {}
 
 func (x *SubscribeEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[46]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3655,7 +3792,7 @@ func (x *SubscribeEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribeEventsRequest.ProtoReflect.Descriptor instead.
 func (*SubscribeEventsRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{46}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SubscribeEventsRequest) GetInternalCallId() string {
@@ -3679,7 +3816,7 @@ type ListCallsRequest struct {
 
 func (x *ListCallsRequest) Reset() {
 	*x = ListCallsRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[47]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3691,7 +3828,7 @@ func (x *ListCallsRequest) String() string {
 func (*ListCallsRequest) ProtoMessage() {}
 
 func (x *ListCallsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[47]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3704,7 +3841,7 @@ func (x *ListCallsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCallsRequest.ProtoReflect.Descriptor instead.
 func (*ListCallsRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{47}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListCallsRequest) GetWorkerId() string {
@@ -3730,7 +3867,7 @@ type ListCallsResponse struct {
 
 func (x *ListCallsResponse) Reset() {
 	*x = ListCallsResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[48]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3742,7 +3879,7 @@ func (x *ListCallsResponse) String() string {
 func (*ListCallsResponse) ProtoMessage() {}
 
 func (x *ListCallsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[48]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3755,7 +3892,7 @@ func (x *ListCallsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCallsResponse.ProtoReflect.Descriptor instead.
 func (*ListCallsResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{48}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListCallsResponse) GetCalls() []*CallSummary {
@@ -3785,14 +3922,22 @@ type CallSummary struct {
 	TrunkId string `protobuf:"bytes,10,opt,name=trunk_id,json=trunkId,proto3" json:"trunk_id,omitempty"`
 	// direction is "inbound" / "outbound" (the dialog row's Direction).
 	// Empty when unset on the dialog row.
-	Direction     string `protobuf:"bytes,11,opt,name=direction,proto3" json:"direction,omitempty"`
+	Direction string `protobuf:"bytes,11,opt,name=direction,proto3" json:"direction,omitempty"`
+	// operator / call_ref: who handled the call and the dial permit's
+	// reference, as on CallEvent. Unset / empty = none so far.
+	Operator *CallOperator `protobuf:"bytes,12,opt,name=operator,proto3" json:"operator,omitempty"`
+	CallRef  string        `protobuf:"bytes,13,opt,name=call_ref,json=callRef,proto3" json:"call_ref,omitempty"`
+	// parent_call_id is set on a leg dialed for another call, e.g. an
+	// operator's leg of a caller's call. Such a leg is part of its
+	// parent's conversation, not a call of its own.
+	ParentCallId  string `protobuf:"bytes,14,opt,name=parent_call_id,json=parentCallId,proto3" json:"parent_call_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CallSummary) Reset() {
 	*x = CallSummary{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[49]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3804,7 +3949,7 @@ func (x *CallSummary) String() string {
 func (*CallSummary) ProtoMessage() {}
 
 func (x *CallSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[49]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3817,7 +3962,7 @@ func (x *CallSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallSummary.ProtoReflect.Descriptor instead.
 func (*CallSummary) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{49}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *CallSummary) GetInternalCallId() string {
@@ -3897,6 +4042,27 @@ func (x *CallSummary) GetDirection() string {
 	return ""
 }
 
+func (x *CallSummary) GetOperator() *CallOperator {
+	if x != nil {
+		return x.Operator
+	}
+	return nil
+}
+
+func (x *CallSummary) GetCallRef() string {
+	if x != nil {
+		return x.CallRef
+	}
+	return ""
+}
+
+func (x *CallSummary) GetParentCallId() string {
+	if x != nil {
+		return x.ParentCallId
+	}
+	return ""
+}
+
 type DescribeCallRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	InternalCallId string                 `protobuf:"bytes,1,opt,name=internal_call_id,json=internalCallId,proto3" json:"internal_call_id,omitempty"`
@@ -3906,7 +4072,7 @@ type DescribeCallRequest struct {
 
 func (x *DescribeCallRequest) Reset() {
 	*x = DescribeCallRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[50]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3918,7 +4084,7 @@ func (x *DescribeCallRequest) String() string {
 func (*DescribeCallRequest) ProtoMessage() {}
 
 func (x *DescribeCallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[50]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3931,7 +4097,7 @@ func (x *DescribeCallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeCallRequest.ProtoReflect.Descriptor instead.
 func (*DescribeCallRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{50}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *DescribeCallRequest) GetInternalCallId() string {
@@ -3951,7 +4117,7 @@ type CallDetail struct {
 
 func (x *CallDetail) Reset() {
 	*x = CallDetail{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[51]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3963,7 +4129,7 @@ func (x *CallDetail) String() string {
 func (*CallDetail) ProtoMessage() {}
 
 func (x *CallDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[51]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3976,7 +4142,7 @@ func (x *CallDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallDetail.ProtoReflect.Descriptor instead.
 func (*CallDetail) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{51}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *CallDetail) GetCall() *CallSummary {
@@ -4004,7 +4170,7 @@ type ListWorkersRequest struct {
 
 func (x *ListWorkersRequest) Reset() {
 	*x = ListWorkersRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[52]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4016,7 +4182,7 @@ func (x *ListWorkersRequest) String() string {
 func (*ListWorkersRequest) ProtoMessage() {}
 
 func (x *ListWorkersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[52]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4029,7 +4195,7 @@ func (x *ListWorkersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkersRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkersRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{52}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListWorkersRequest) GetIncludeStale() bool {
@@ -4048,7 +4214,7 @@ type ListWorkersResponse struct {
 
 func (x *ListWorkersResponse) Reset() {
 	*x = ListWorkersResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[53]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4060,7 +4226,7 @@ func (x *ListWorkersResponse) String() string {
 func (*ListWorkersResponse) ProtoMessage() {}
 
 func (x *ListWorkersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[53]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4073,7 +4239,7 @@ func (x *ListWorkersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkersResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkersResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{53}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ListWorkersResponse) GetWorkers() []*WorkerSummary {
@@ -4108,7 +4274,7 @@ type WorkerSummary struct {
 
 func (x *WorkerSummary) Reset() {
 	*x = WorkerSummary{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[54]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4120,7 +4286,7 @@ func (x *WorkerSummary) String() string {
 func (*WorkerSummary) ProtoMessage() {}
 
 func (x *WorkerSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[54]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4133,7 +4299,7 @@ func (x *WorkerSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerSummary.ProtoReflect.Descriptor instead.
 func (*WorkerSummary) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{54}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *WorkerSummary) GetId() string {
@@ -4222,7 +4388,7 @@ type DescribeWorkerRequest struct {
 
 func (x *DescribeWorkerRequest) Reset() {
 	*x = DescribeWorkerRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[55]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4234,7 +4400,7 @@ func (x *DescribeWorkerRequest) String() string {
 func (*DescribeWorkerRequest) ProtoMessage() {}
 
 func (x *DescribeWorkerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[55]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4247,7 +4413,7 @@ func (x *DescribeWorkerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeWorkerRequest.ProtoReflect.Descriptor instead.
 func (*DescribeWorkerRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{55}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *DescribeWorkerRequest) GetWorkerId() string {
@@ -4267,7 +4433,7 @@ type WorkerDetail struct {
 
 func (x *WorkerDetail) Reset() {
 	*x = WorkerDetail{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[56]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4279,7 +4445,7 @@ func (x *WorkerDetail) String() string {
 func (*WorkerDetail) ProtoMessage() {}
 
 func (x *WorkerDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[56]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4292,7 +4458,7 @@ func (x *WorkerDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerDetail.ProtoReflect.Descriptor instead.
 func (*WorkerDetail) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{56}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *WorkerDetail) GetWorker() *WorkerSummary {
@@ -4324,7 +4490,7 @@ type ForceReleaseCallRequest struct {
 
 func (x *ForceReleaseCallRequest) Reset() {
 	*x = ForceReleaseCallRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[57]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4336,7 +4502,7 @@ func (x *ForceReleaseCallRequest) String() string {
 func (*ForceReleaseCallRequest) ProtoMessage() {}
 
 func (x *ForceReleaseCallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[57]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4349,7 +4515,7 @@ func (x *ForceReleaseCallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForceReleaseCallRequest.ProtoReflect.Descriptor instead.
 func (*ForceReleaseCallRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{57}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ForceReleaseCallRequest) GetInternalCallId() string {
@@ -4376,7 +4542,7 @@ type ForceReleaseCallResponse struct {
 
 func (x *ForceReleaseCallResponse) Reset() {
 	*x = ForceReleaseCallResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[58]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4388,7 +4554,7 @@ func (x *ForceReleaseCallResponse) String() string {
 func (*ForceReleaseCallResponse) ProtoMessage() {}
 
 func (x *ForceReleaseCallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[58]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4401,7 +4567,7 @@ func (x *ForceReleaseCallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForceReleaseCallResponse.ProtoReflect.Descriptor instead.
 func (*ForceReleaseCallResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{58}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ForceReleaseCallResponse) GetFound() bool {
@@ -4431,7 +4597,7 @@ type DrainWorkerRequest struct {
 
 func (x *DrainWorkerRequest) Reset() {
 	*x = DrainWorkerRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[59]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4443,7 +4609,7 @@ func (x *DrainWorkerRequest) String() string {
 func (*DrainWorkerRequest) ProtoMessage() {}
 
 func (x *DrainWorkerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[59]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4456,7 +4622,7 @@ func (x *DrainWorkerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DrainWorkerRequest.ProtoReflect.Descriptor instead.
 func (*DrainWorkerRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{59}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *DrainWorkerRequest) GetWorkerId() string {
@@ -4475,7 +4641,7 @@ type DrainWorkerResponse struct {
 
 func (x *DrainWorkerResponse) Reset() {
 	*x = DrainWorkerResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[60]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4487,7 +4653,7 @@ func (x *DrainWorkerResponse) String() string {
 func (*DrainWorkerResponse) ProtoMessage() {}
 
 func (x *DrainWorkerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[60]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4500,7 +4666,7 @@ func (x *DrainWorkerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DrainWorkerResponse.ProtoReflect.Descriptor instead.
 func (*DrainWorkerResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{60}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *DrainWorkerResponse) GetFound() bool {
@@ -4534,7 +4700,7 @@ type TransferCallRequest struct {
 
 func (x *TransferCallRequest) Reset() {
 	*x = TransferCallRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[61]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4546,7 +4712,7 @@ func (x *TransferCallRequest) String() string {
 func (*TransferCallRequest) ProtoMessage() {}
 
 func (x *TransferCallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[61]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4559,7 +4725,7 @@ func (x *TransferCallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferCallRequest.ProtoReflect.Descriptor instead.
 func (*TransferCallRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{61}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *TransferCallRequest) GetInternalCallId() string {
@@ -4608,7 +4774,7 @@ type TransferCallResponse struct {
 
 func (x *TransferCallResponse) Reset() {
 	*x = TransferCallResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[62]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4620,7 +4786,7 @@ func (x *TransferCallResponse) String() string {
 func (*TransferCallResponse) ProtoMessage() {}
 
 func (x *TransferCallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[62]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4633,7 +4799,7 @@ func (x *TransferCallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferCallResponse.ProtoReflect.Descriptor instead.
 func (*TransferCallResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{62}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *TransferCallResponse) GetSipStatus() uint32 {
@@ -4667,7 +4833,7 @@ type DescribeTrunkRequest struct {
 
 func (x *DescribeTrunkRequest) Reset() {
 	*x = DescribeTrunkRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[63]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4679,7 +4845,7 @@ func (x *DescribeTrunkRequest) String() string {
 func (*DescribeTrunkRequest) ProtoMessage() {}
 
 func (x *DescribeTrunkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[63]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4692,7 +4858,7 @@ func (x *DescribeTrunkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeTrunkRequest.ProtoReflect.Descriptor instead.
 func (*DescribeTrunkRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{63}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DescribeTrunkRequest) GetTrunkId() string {
@@ -4735,7 +4901,7 @@ type DescribeTrunkResponse struct {
 
 func (x *DescribeTrunkResponse) Reset() {
 	*x = DescribeTrunkResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[64]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4747,7 +4913,7 @@ func (x *DescribeTrunkResponse) String() string {
 func (*DescribeTrunkResponse) ProtoMessage() {}
 
 func (x *DescribeTrunkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[64]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4760,7 +4926,7 @@ func (x *DescribeTrunkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeTrunkResponse.ProtoReflect.Descriptor instead.
 func (*DescribeTrunkResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{64}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *DescribeTrunkResponse) GetTrunkId() string {
@@ -4876,13 +5042,36 @@ type OriginateCallRequest struct {
 	// TIMEOUT, default 60s on the proxy). Capped at 5min on the
 	// server side — anything longer is a config bug.
 	InviteTimeoutMs uint32 `protobuf:"varint,8,opt,name=invite_timeout_ms,json=inviteTimeoutMs,proto3" json:"invite_timeout_ms,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// operator_users narrows the operator_group_trunk fan-out to these
+	// users of that trunk; ignored when operator_group_trunk is empty.
+	// Empty = everyone the trunk's fan-out rings (its operator_group).
+	// Non-empty = only the listed users, NEVER widened to everyone: a
+	// user who is unknown, outside operator_group or not registered is
+	// skipped, and when nobody is left the response is 480.
+	// See operatorapi.v1.DialStep.operator_users.
+	OperatorUsers []string `protobuf:"bytes,9,rep,name=operator_users,json=operatorUsers,proto3" json:"operator_users,omitempty"`
+	// parent_call_id is the internal_call_id of the call this leg is
+	// dialed for (the caller's call running the DialStep). The operator's
+	// INVITE carries it so their softphone can look up who is calling.
+	// Empty = no parent call.
+	ParentCallId string `protobuf:"bytes,10,opt,name=parent_call_id,json=parentCallId,proto3" json:"parent_call_id,omitempty"`
+	// caller_number / caller_display_name identify the real caller of the
+	// parent call, for the operator's leg to show. Unlike caller_id_user /
+	// caller_id_display they don't choose an identity to present to a
+	// carrier, and they are ignored on a carrier leg.
+	// caller_number is the number as the parent call received it, E.164
+	// or not. Both empty = the caller is hidden, or the requester doesn't
+	// know them (including one that predates these fields); either way
+	// the operator's leg must not reveal a number from anywhere else.
+	CallerNumber      string `protobuf:"bytes,11,opt,name=caller_number,json=callerNumber,proto3" json:"caller_number,omitempty"`
+	CallerDisplayName string `protobuf:"bytes,12,opt,name=caller_display_name,json=callerDisplayName,proto3" json:"caller_display_name,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *OriginateCallRequest) Reset() {
 	*x = OriginateCallRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[65]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4894,7 +5083,7 @@ func (x *OriginateCallRequest) String() string {
 func (*OriginateCallRequest) ProtoMessage() {}
 
 func (x *OriginateCallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[65]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4907,7 +5096,7 @@ func (x *OriginateCallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OriginateCallRequest.ProtoReflect.Descriptor instead.
 func (*OriginateCallRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{65}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *OriginateCallRequest) GetCallee() string {
@@ -4966,6 +5155,34 @@ func (x *OriginateCallRequest) GetInviteTimeoutMs() uint32 {
 	return 0
 }
 
+func (x *OriginateCallRequest) GetOperatorUsers() []string {
+	if x != nil {
+		return x.OperatorUsers
+	}
+	return nil
+}
+
+func (x *OriginateCallRequest) GetParentCallId() string {
+	if x != nil {
+		return x.ParentCallId
+	}
+	return ""
+}
+
+func (x *OriginateCallRequest) GetCallerNumber() string {
+	if x != nil {
+		return x.CallerNumber
+	}
+	return ""
+}
+
+func (x *OriginateCallRequest) GetCallerDisplayName() string {
+	if x != nil {
+		return x.CallerDisplayName
+	}
+	return ""
+}
+
 type OriginateCallResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Set on 2xx; empty on failure. Use it for follow-up Admin.* calls
@@ -4983,13 +5200,16 @@ type OriginateCallResponse struct {
 	// a failed dial (busy, unavailable, timeout) to whatever placed it.
 	// Empty when nothing was allocated (transit, or failure before alloc).
 	AllocatedCallId string `protobuf:"bytes,5,opt,name=allocated_call_id,json=allocatedCallId,proto3" json:"allocated_call_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The operator whose device won an operator_group_trunk fan-out. Unset
+	// when nobody answered and on a single origination.
+	AnsweredBy    *CallOperator `protobuf:"bytes,6,opt,name=answered_by,json=answeredBy,proto3" json:"answered_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OriginateCallResponse) Reset() {
 	*x = OriginateCallResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[66]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5001,7 +5221,7 @@ func (x *OriginateCallResponse) String() string {
 func (*OriginateCallResponse) ProtoMessage() {}
 
 func (x *OriginateCallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[66]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5014,7 +5234,7 @@ func (x *OriginateCallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OriginateCallResponse.ProtoReflect.Descriptor instead.
 func (*OriginateCallResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{66}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *OriginateCallResponse) GetInternalCallId() string {
@@ -5052,6 +5272,13 @@ func (x *OriginateCallResponse) GetAllocatedCallId() string {
 	return ""
 }
 
+func (x *OriginateCallResponse) GetAnsweredBy() *CallOperator {
+	if x != nil {
+		return x.AnsweredBy
+	}
+	return nil
+}
+
 // GetCPSStatusRequest is empty — the proxy reports every carrier IP
 // it currently has a bucket for. Future revisions may add a filter
 // by trunk_id or key prefix; today it returns the whole snapshot.
@@ -5063,7 +5290,7 @@ type GetCPSStatusRequest struct {
 
 func (x *GetCPSStatusRequest) Reset() {
 	*x = GetCPSStatusRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[67]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5075,7 +5302,7 @@ func (x *GetCPSStatusRequest) String() string {
 func (*GetCPSStatusRequest) ProtoMessage() {}
 
 func (x *GetCPSStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[67]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5088,7 +5315,7 @@ func (x *GetCPSStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCPSStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetCPSStatusRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{67}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{68}
 }
 
 // CPSBucket reports one carrier IP's CPS governor state.
@@ -5108,7 +5335,7 @@ type CPSBucket struct {
 
 func (x *CPSBucket) Reset() {
 	*x = CPSBucket{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[68]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5120,7 +5347,7 @@ func (x *CPSBucket) String() string {
 func (*CPSBucket) ProtoMessage() {}
 
 func (x *CPSBucket) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[68]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5133,7 +5360,7 @@ func (x *CPSBucket) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPSBucket.ProtoReflect.Descriptor instead.
 func (*CPSBucket) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{68}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *CPSBucket) GetKey() string {
@@ -5174,7 +5401,7 @@ type ConcurrencyBucket struct {
 
 func (x *ConcurrencyBucket) Reset() {
 	*x = ConcurrencyBucket{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[69]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5186,7 +5413,7 @@ func (x *ConcurrencyBucket) String() string {
 func (*ConcurrencyBucket) ProtoMessage() {}
 
 func (x *ConcurrencyBucket) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[69]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5199,7 +5426,7 @@ func (x *ConcurrencyBucket) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConcurrencyBucket.ProtoReflect.Descriptor instead.
 func (*ConcurrencyBucket) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{69}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ConcurrencyBucket) GetKey() string {
@@ -5244,7 +5471,7 @@ type GetCPSStatusResponse struct {
 
 func (x *GetCPSStatusResponse) Reset() {
 	*x = GetCPSStatusResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[70]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5256,7 +5483,7 @@ func (x *GetCPSStatusResponse) String() string {
 func (*GetCPSStatusResponse) ProtoMessage() {}
 
 func (x *GetCPSStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[70]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5269,7 +5496,7 @@ func (x *GetCPSStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCPSStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetCPSStatusResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{70}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *GetCPSStatusResponse) GetCps() []*CPSBucket {
@@ -5297,7 +5524,7 @@ type GetCapabilityRequest struct {
 
 func (x *GetCapabilityRequest) Reset() {
 	*x = GetCapabilityRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[71]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5309,7 +5536,7 @@ func (x *GetCapabilityRequest) String() string {
 func (*GetCapabilityRequest) ProtoMessage() {}
 
 func (x *GetCapabilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[71]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5322,7 +5549,7 @@ func (x *GetCapabilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCapabilityRequest.ProtoReflect.Descriptor instead.
 func (*GetCapabilityRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{71}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{72}
 }
 
 // Capability is one ai-worker pod's self-description: which voices
@@ -5360,7 +5587,7 @@ type Capability struct {
 
 func (x *Capability) Reset() {
 	*x = Capability{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[72]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5372,7 +5599,7 @@ func (x *Capability) String() string {
 func (*Capability) ProtoMessage() {}
 
 func (x *Capability) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[72]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5385,7 +5612,7 @@ func (x *Capability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Capability.ProtoReflect.Descriptor instead.
 func (*Capability) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{72}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *Capability) GetVoices() []*Voice {
@@ -5445,7 +5672,7 @@ type Voice struct {
 
 func (x *Voice) Reset() {
 	*x = Voice{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[73]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5457,7 +5684,7 @@ func (x *Voice) String() string {
 func (*Voice) ProtoMessage() {}
 
 func (x *Voice) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[73]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5470,7 +5697,7 @@ func (x *Voice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Voice.ProtoReflect.Descriptor instead.
 func (*Voice) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{73}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *Voice) GetId() string {
@@ -5522,7 +5749,7 @@ type SynthesizeRequest struct {
 
 func (x *SynthesizeRequest) Reset() {
 	*x = SynthesizeRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[74]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5534,7 +5761,7 @@ func (x *SynthesizeRequest) String() string {
 func (*SynthesizeRequest) ProtoMessage() {}
 
 func (x *SynthesizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[74]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5547,7 +5774,7 @@ func (x *SynthesizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynthesizeRequest.ProtoReflect.Descriptor instead.
 func (*SynthesizeRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{74}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *SynthesizeRequest) GetText() string {
@@ -5597,7 +5824,7 @@ type SynthesizeResponse struct {
 
 func (x *SynthesizeResponse) Reset() {
 	*x = SynthesizeResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[75]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5609,7 +5836,7 @@ func (x *SynthesizeResponse) String() string {
 func (*SynthesizeResponse) ProtoMessage() {}
 
 func (x *SynthesizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[75]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5622,7 +5849,7 @@ func (x *SynthesizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynthesizeResponse.ProtoReflect.Descriptor instead.
 func (*SynthesizeResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{75}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *SynthesizeResponse) GetAudio() []byte {
@@ -5683,7 +5910,7 @@ type AudioFrame struct {
 
 func (x *AudioFrame) Reset() {
 	*x = AudioFrame{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[76]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5695,7 +5922,7 @@ func (x *AudioFrame) String() string {
 func (*AudioFrame) ProtoMessage() {}
 
 func (x *AudioFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[76]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5708,7 +5935,7 @@ func (x *AudioFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AudioFrame.ProtoReflect.Descriptor instead.
 func (*AudioFrame) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{76}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *AudioFrame) GetPcmS16Le() []byte {
@@ -5756,7 +5983,7 @@ type TranscribeResponse struct {
 
 func (x *TranscribeResponse) Reset() {
 	*x = TranscribeResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[77]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5768,7 +5995,7 @@ func (x *TranscribeResponse) String() string {
 func (*TranscribeResponse) ProtoMessage() {}
 
 func (x *TranscribeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[77]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5781,7 +6008,7 @@ func (x *TranscribeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscribeResponse.ProtoReflect.Descriptor instead.
 func (*TranscribeResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{77}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *TranscribeResponse) GetText() string {
@@ -5831,7 +6058,7 @@ type CallDTMF struct {
 
 func (x *CallDTMF) Reset() {
 	*x = CallDTMF{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[78]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5843,7 +6070,7 @@ func (x *CallDTMF) String() string {
 func (*CallDTMF) ProtoMessage() {}
 
 func (x *CallDTMF) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[78]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5856,7 +6083,7 @@ func (x *CallDTMF) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallDTMF.ProtoReflect.Descriptor instead.
 func (*CallDTMF) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{78}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *CallDTMF) GetDigit() string {
@@ -5924,7 +6151,7 @@ type CallTranscript struct {
 
 func (x *CallTranscript) Reset() {
 	*x = CallTranscript{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[79]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5936,7 +6163,7 @@ func (x *CallTranscript) String() string {
 func (*CallTranscript) ProtoMessage() {}
 
 func (x *CallTranscript) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[79]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5949,7 +6176,7 @@ func (x *CallTranscript) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallTranscript.ProtoReflect.Descriptor instead.
 func (*CallTranscript) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{79}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *CallTranscript) GetText() string {
@@ -6014,7 +6241,7 @@ type ChatMessage struct {
 
 func (x *ChatMessage) Reset() {
 	*x = ChatMessage{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[80]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6026,7 +6253,7 @@ func (x *ChatMessage) String() string {
 func (*ChatMessage) ProtoMessage() {}
 
 func (x *ChatMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[80]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6039,7 +6266,7 @@ func (x *ChatMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatMessage.ProtoReflect.Descriptor instead.
 func (*ChatMessage) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{80}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *ChatMessage) GetRole() ChatMessage_Role {
@@ -6094,7 +6321,7 @@ type ChatRequest struct {
 
 func (x *ChatRequest) Reset() {
 	*x = ChatRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[81]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6106,7 +6333,7 @@ func (x *ChatRequest) String() string {
 func (*ChatRequest) ProtoMessage() {}
 
 func (x *ChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[81]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6119,7 +6346,7 @@ func (x *ChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatRequest.ProtoReflect.Descriptor instead.
 func (*ChatRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{81}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *ChatRequest) GetMessages() []*ChatMessage {
@@ -6190,7 +6417,7 @@ type ChatResponse struct {
 
 func (x *ChatResponse) Reset() {
 	*x = ChatResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[82]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6202,7 +6429,7 @@ func (x *ChatResponse) String() string {
 func (*ChatResponse) ProtoMessage() {}
 
 func (x *ChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[82]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6215,7 +6442,7 @@ func (x *ChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatResponse.ProtoReflect.Descriptor instead.
 func (*ChatResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{82}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *ChatResponse) GetText() string {
@@ -6292,7 +6519,7 @@ type ChatStreamChunk struct {
 
 func (x *ChatStreamChunk) Reset() {
 	*x = ChatStreamChunk{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[83]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6304,7 +6531,7 @@ func (x *ChatStreamChunk) String() string {
 func (*ChatStreamChunk) ProtoMessage() {}
 
 func (x *ChatStreamChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[83]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6317,7 +6544,7 @@ func (x *ChatStreamChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatStreamChunk.ProtoReflect.Descriptor instead.
 func (*ChatStreamChunk) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{83}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *ChatStreamChunk) GetText() string {
@@ -6412,7 +6639,7 @@ type ConfigSet struct {
 
 func (x *ConfigSet) Reset() {
 	*x = ConfigSet{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[84]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6424,7 +6651,7 @@ func (x *ConfigSet) String() string {
 func (*ConfigSet) ProtoMessage() {}
 
 func (x *ConfigSet) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[84]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6437,7 +6664,7 @@ func (x *ConfigSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigSet.ProtoReflect.Descriptor instead.
 func (*ConfigSet) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{84}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ConfigSet) GetGroup() string {
@@ -6499,7 +6726,7 @@ type ApplyConfigSetRequest struct {
 
 func (x *ApplyConfigSetRequest) Reset() {
 	*x = ApplyConfigSetRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[85]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6511,7 +6738,7 @@ func (x *ApplyConfigSetRequest) String() string {
 func (*ApplyConfigSetRequest) ProtoMessage() {}
 
 func (x *ApplyConfigSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[85]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6524,7 +6751,7 @@ func (x *ApplyConfigSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyConfigSetRequest.ProtoReflect.Descriptor instead.
 func (*ApplyConfigSetRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{85}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ApplyConfigSetRequest) GetGroup() string {
@@ -6565,7 +6792,7 @@ type ApplyConfigSetResponse struct {
 
 func (x *ApplyConfigSetResponse) Reset() {
 	*x = ApplyConfigSetResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[86]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6577,7 +6804,7 @@ func (x *ApplyConfigSetResponse) String() string {
 func (*ApplyConfigSetResponse) ProtoMessage() {}
 
 func (x *ApplyConfigSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[86]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6590,7 +6817,7 @@ func (x *ApplyConfigSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyConfigSetResponse.ProtoReflect.Descriptor instead.
 func (*ApplyConfigSetResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{86}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *ApplyConfigSetResponse) GetVersion() uint64 {
@@ -6619,7 +6846,7 @@ type GetConfigSetRequest struct {
 
 func (x *GetConfigSetRequest) Reset() {
 	*x = GetConfigSetRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[87]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6631,7 +6858,7 @@ func (x *GetConfigSetRequest) String() string {
 func (*GetConfigSetRequest) ProtoMessage() {}
 
 func (x *GetConfigSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[87]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6644,7 +6871,7 @@ func (x *GetConfigSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigSetRequest.ProtoReflect.Descriptor instead.
 func (*GetConfigSetRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{87}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *GetConfigSetRequest) GetGroup() string {
@@ -6672,7 +6899,7 @@ type ListVersionsRequest struct {
 
 func (x *ListVersionsRequest) Reset() {
 	*x = ListVersionsRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[88]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6684,7 +6911,7 @@ func (x *ListVersionsRequest) String() string {
 func (*ListVersionsRequest) ProtoMessage() {}
 
 func (x *ListVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[88]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6697,7 +6924,7 @@ func (x *ListVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{88}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ListVersionsRequest) GetGroup() string {
@@ -6725,7 +6952,7 @@ type ListVersionsResponse struct {
 
 func (x *ListVersionsResponse) Reset() {
 	*x = ListVersionsResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[89]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6737,7 +6964,7 @@ func (x *ListVersionsResponse) String() string {
 func (*ListVersionsResponse) ProtoMessage() {}
 
 func (x *ListVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[89]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6750,7 +6977,7 @@ func (x *ListVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{89}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *ListVersionsResponse) GetVersions() []*ConfigSetMeta {
@@ -6774,7 +7001,7 @@ type ConfigSetMeta struct {
 
 func (x *ConfigSetMeta) Reset() {
 	*x = ConfigSetMeta{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[90]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6786,7 +7013,7 @@ func (x *ConfigSetMeta) String() string {
 func (*ConfigSetMeta) ProtoMessage() {}
 
 func (x *ConfigSetMeta) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[90]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6799,7 +7026,7 @@ func (x *ConfigSetMeta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfigSetMeta.ProtoReflect.Descriptor instead.
 func (*ConfigSetMeta) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{90}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *ConfigSetMeta) GetGroup() string {
@@ -6855,7 +7082,7 @@ type RollbackConfigSetRequest struct {
 
 func (x *RollbackConfigSetRequest) Reset() {
 	*x = RollbackConfigSetRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[91]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6867,7 +7094,7 @@ func (x *RollbackConfigSetRequest) String() string {
 func (*RollbackConfigSetRequest) ProtoMessage() {}
 
 func (x *RollbackConfigSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[91]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6880,7 +7107,7 @@ func (x *RollbackConfigSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackConfigSetRequest.ProtoReflect.Descriptor instead.
 func (*RollbackConfigSetRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{91}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *RollbackConfigSetRequest) GetGroup() string {
@@ -6918,7 +7145,7 @@ type SubscribeConfigRequest struct {
 
 func (x *SubscribeConfigRequest) Reset() {
 	*x = SubscribeConfigRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[92]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6930,7 +7157,7 @@ func (x *SubscribeConfigRequest) String() string {
 func (*SubscribeConfigRequest) ProtoMessage() {}
 
 func (x *SubscribeConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[92]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6943,7 +7170,7 @@ func (x *SubscribeConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribeConfigRequest.ProtoReflect.Descriptor instead.
 func (*SubscribeConfigRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{92}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *SubscribeConfigRequest) GetGroup() string {
@@ -6968,7 +7195,7 @@ type GetClientEndpointsRequest struct {
 
 func (x *GetClientEndpointsRequest) Reset() {
 	*x = GetClientEndpointsRequest{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[93]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6980,7 +7207,7 @@ func (x *GetClientEndpointsRequest) String() string {
 func (*GetClientEndpointsRequest) ProtoMessage() {}
 
 func (x *GetClientEndpointsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[93]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6993,7 +7220,7 @@ func (x *GetClientEndpointsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClientEndpointsRequest.ProtoReflect.Descriptor instead.
 func (*GetClientEndpointsRequest) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{93}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{94}
 }
 
 // ClientEndpoints carries everything a browser/native softphone
@@ -7059,7 +7286,7 @@ type GetClientEndpointsResponse struct {
 
 func (x *GetClientEndpointsResponse) Reset() {
 	*x = GetClientEndpointsResponse{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[94]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7071,7 +7298,7 @@ func (x *GetClientEndpointsResponse) String() string {
 func (*GetClientEndpointsResponse) ProtoMessage() {}
 
 func (x *GetClientEndpointsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[94]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7084,7 +7311,7 @@ func (x *GetClientEndpointsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClientEndpointsResponse.ProtoReflect.Descriptor instead.
 func (*GetClientEndpointsResponse) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{94}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *GetClientEndpointsResponse) GetSipWssUrl() string {
@@ -7153,7 +7380,7 @@ type IceServer struct {
 
 func (x *IceServer) Reset() {
 	*x = IceServer{}
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[95]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7165,7 +7392,7 @@ func (x *IceServer) String() string {
 func (*IceServer) ProtoMessage() {}
 
 func (x *IceServer) ProtoReflect() protoreflect.Message {
-	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[95]
+	mi := &file_sipmesh_v1_sipmesh_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7178,7 +7405,7 @@ func (x *IceServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IceServer.ProtoReflect.Descriptor instead.
 func (*IceServer) Descriptor() ([]byte, []int) {
-	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{95}
+	return file_sipmesh_v1_sipmesh_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *IceServer) GetUrls() []string {
@@ -7207,7 +7434,7 @@ var File_sipmesh_v1_sipmesh_proto protoreflect.FileDescriptor
 const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\n" +
 	"\x18sipmesh/v1/sipmesh.proto\x12\n" +
-	"sipmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9a\x04\n" +
+	"sipmesh.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc1\x05\n" +
 	"\x13AllocateCallRequest\x12\x1d\n" +
 	"\n" +
 	"caller_uri\x18\x01 \x01(\tR\tcallerUri\x12\x1d\n" +
@@ -7226,7 +7453,11 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\x15caller_address_family\x18\f \x01(\tR\x13callerAddressFamily\x12!\n" +
 	"\fwants_webrtc\x18\r \x01(\bR\vwantsWebrtc\x12(\n" +
 	"\x10remote_ice_ufrag\x18\x0e \x01(\tR\x0eremoteIceUfrag\x12$\n" +
-	"\x0eremote_ice_pwd\x18\x0f \x01(\tR\fremoteIcePwd\"\xed\x03\n" +
+	"\x0eremote_ice_pwd\x18\x0f \x01(\tR\fremoteIcePwd\x124\n" +
+	"\boperator\x18\x10 \x01(\v2\x18.sipmesh.v1.CallOperatorR\boperator\x12\x19\n" +
+	"\bcall_ref\x18\x11 \x01(\tR\acallRef\x12$\n" +
+	"\x0eparent_call_id\x18\x12 \x01(\tR\fparentCallId\x12.\n" +
+	"\x13caller_display_name\x18\x13 \x01(\tR\x11callerDisplayName\"\xed\x03\n" +
 	"\x14AllocateCallResponse\x12(\n" +
 	"\x10internal_call_id\x18\x01 \x01(\tR\x0einternalCallId\x12(\n" +
 	"\x10rtp_advertise_ip\x18\x02 \x01(\tR\x0ertpAdvertiseIp\x12\x19\n" +
@@ -7283,7 +7514,7 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\x10internal_call_id\x18\x01 \x01(\tR\x0einternalCallId\x12\x14\n" +
 	"\x05codec\x18\x02 \x01(\tR\x05codec\x12!\n" +
 	"\fpayload_type\x18\x03 \x01(\rR\vpayloadType\"\x19\n" +
-	"\x17SwitchCallCodecResponse\"\xc9\x03\n" +
+	"\x17SwitchCallCodecResponse\"\xf9\x03\n" +
 	"\x10StartCallRequest\x12(\n" +
 	"\x10internal_call_id\x18\x01 \x01(\tR\x0einternalCallId\x12(\n" +
 	"\x04flow\x18\x02 \x01(\x0e2\x14.sipmesh.v1.CallFlowR\x04flow\x12!\n" +
@@ -7300,7 +7531,8 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\x10remote_ice_ufrag\x18\v \x01(\tR\x0eremoteIceUfrag\x12$\n" +
 	"\x0eremote_ice_pwd\x18\f \x01(\tR\fremoteIcePwd\x12\x1d\n" +
 	"\n" +
-	"called_uri\x18\r \x01(\tR\tcalledUriJ\x04\b\x05\x10\x06R\brtp_port\"\xb6\x01\n" +
+	"called_uri\x18\r \x01(\tR\tcalledUri\x12.\n" +
+	"\x13caller_display_name\x18\x0e \x01(\tR\x11callerDisplayNameJ\x04\b\x05\x10\x06R\brtp_port\"\xb6\x01\n" +
 	"\x11StartCallResponse\x12\x19\n" +
 	"\brtp_port\x18\x01 \x01(\rR\artpPort\x12\x1b\n" +
 	"\tice_ufrag\x18\x02 \x01(\tR\biceUfrag\x12\x17\n" +
@@ -7368,10 +7600,15 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\x0emax_concurrent\x18\x03 \x01(\rR\rmaxConcurrent\"L\n" +
 	"\tWorkerAck\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\bR\baccepted\x12#\n" +
-	"\rreject_reason\x18\x02 \x01(\tR\frejectReason\"\xf8\x03\n" +
+	"\rreject_reason\x18\x02 \x01(\tR\frejectReason\"=\n" +
+	"\fCallOperator\x12\x19\n" +
+	"\btrunk_id\x18\x01 \x01(\tR\atrunkId\x12\x12\n" +
+	"\x04user\x18\x02 \x01(\tR\x04user\"\xc9\x04\n" +
 	"\tCallEvent\x12(\n" +
 	"\x10internal_call_id\x18\x01 \x01(\tR\x0einternalCallId\x12*\n" +
-	"\x02ts\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x123\n" +
+	"\x02ts\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x124\n" +
+	"\boperator\x18\x03 \x01(\v2\x18.sipmesh.v1.CallOperatorR\boperator\x12\x19\n" +
+	"\bcall_ref\x18\x04 \x01(\tR\acallRef\x123\n" +
 	"\astarted\x18\n" +
 	" \x01(\v2\x17.sipmesh.v1.CallStartedH\x00R\astarted\x126\n" +
 	"\banswered\x18\v \x01(\v2\x18.sipmesh.v1.CallAnsweredH\x00R\banswered\x12F\n" +
@@ -7444,7 +7681,7 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\rR\x05limit\"B\n" +
 	"\x11ListCallsResponse\x12-\n" +
-	"\x05calls\x18\x01 \x03(\v2\x17.sipmesh.v1.CallSummaryR\x05calls\"\xfd\x02\n" +
+	"\x05calls\x18\x01 \x03(\v2\x17.sipmesh.v1.CallSummaryR\x05calls\"\xf4\x03\n" +
 	"\vCallSummary\x12(\n" +
 	"\x10internal_call_id\x18\x01 \x01(\tR\x0einternalCallId\x12*\n" +
 	"\x11signaling_call_id\x18\x02 \x01(\tR\x0fsignalingCallId\x12\x1b\n" +
@@ -7459,7 +7696,10 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\x12last_touch_unix_ns\x18\t \x01(\x03R\x0flastTouchUnixNs\x12\x19\n" +
 	"\btrunk_id\x18\n" +
 	" \x01(\tR\atrunkId\x12\x1c\n" +
-	"\tdirection\x18\v \x01(\tR\tdirection\"?\n" +
+	"\tdirection\x18\v \x01(\tR\tdirection\x124\n" +
+	"\boperator\x18\f \x01(\v2\x18.sipmesh.v1.CallOperatorR\boperator\x12\x19\n" +
+	"\bcall_ref\x18\r \x01(\tR\acallRef\x12$\n" +
+	"\x0eparent_call_id\x18\x0e \x01(\tR\fparentCallId\"?\n" +
 	"\x13DescribeCallRequest\x12(\n" +
 	"\x10internal_call_id\x18\x01 \x01(\tR\x0einternalCallId\"l\n" +
 	"\n" +
@@ -7529,7 +7769,7 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"last_error\x18\f \x01(\tR\tlastError\x12\x16\n" +
 	"\x06leader\x18\r \x01(\bR\x06leader\x12)\n" +
 	"\x10inbound_bindings\x18\x14 \x01(\rR\x0finboundBindings\x12*\n" +
-	"\x11calls_in_progress\x18\x15 \x01(\rR\x0fcallsInProgress\"\xc7\x02\n" +
+	"\x11calls_in_progress\x18\x15 \x01(\rR\x0fcallsInProgress\"\xe9\x03\n" +
 	"\x14OriginateCallRequest\x12\x16\n" +
 	"\x06callee\x18\x01 \x01(\tR\x06callee\x12\x1f\n" +
 	"\vcodec_hints\x18\x02 \x03(\tR\n" +
@@ -7539,7 +7779,12 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\x0ecaller_id_user\x18\x05 \x01(\tR\fcallerIdUser\x12*\n" +
 	"\x11caller_id_display\x18\x06 \x01(\tR\x0fcallerIdDisplay\x120\n" +
 	"\x14operator_group_trunk\x18\a \x01(\tR\x12operatorGroupTrunk\x12*\n" +
-	"\x11invite_timeout_ms\x18\b \x01(\rR\x0finviteTimeoutMs\"\xc1\x01\n" +
+	"\x11invite_timeout_ms\x18\b \x01(\rR\x0finviteTimeoutMs\x12%\n" +
+	"\x0eoperator_users\x18\t \x03(\tR\roperatorUsers\x12$\n" +
+	"\x0eparent_call_id\x18\n" +
+	" \x01(\tR\fparentCallId\x12#\n" +
+	"\rcaller_number\x18\v \x01(\tR\fcallerNumber\x12.\n" +
+	"\x13caller_display_name\x18\f \x01(\tR\x11callerDisplayName\"\xfc\x01\n" +
 	"\x15OriginateCallResponse\x12(\n" +
 	"\x10internal_call_id\x18\x01 \x01(\tR\x0einternalCallId\x12\x1d\n" +
 	"\n" +
@@ -7547,7 +7792,9 @@ const file_sipmesh_v1_sipmesh_proto_rawDesc = "" +
 	"\n" +
 	"sip_reason\x18\x03 \x01(\tR\tsipReason\x12\x14\n" +
 	"\x05codec\x18\x04 \x01(\tR\x05codec\x12*\n" +
-	"\x11allocated_call_id\x18\x05 \x01(\tR\x0fallocatedCallId\"\x15\n" +
+	"\x11allocated_call_id\x18\x05 \x01(\tR\x0fallocatedCallId\x129\n" +
+	"\vanswered_by\x18\x06 \x01(\v2\x18.sipmesh.v1.CallOperatorR\n" +
+	"answeredBy\"\x15\n" +
 	"\x13GetCPSStatusRequest\"M\n" +
 	"\tCPSBucket\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x10\n" +
@@ -7806,7 +8053,7 @@ func file_sipmesh_v1_sipmesh_proto_rawDescGZIP() []byte {
 }
 
 var file_sipmesh_v1_sipmesh_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_sipmesh_v1_sipmesh_proto_msgTypes = make([]protoimpl.MessageInfo, 98)
+var file_sipmesh_v1_sipmesh_proto_msgTypes = make([]protoimpl.MessageInfo, 99)
 var file_sipmesh_v1_sipmesh_proto_goTypes = []any{
 	(HoldMode)(0),                          // 0: sipmesh.v1.HoldMode
 	(CallFlow)(0),                          // 1: sipmesh.v1.CallFlow
@@ -7851,198 +8098,203 @@ var file_sipmesh_v1_sipmesh_proto_goTypes = []any{
 	(*WorkerHello)(nil),                    // 40: sipmesh.v1.WorkerHello
 	(*AIPool)(nil),                         // 41: sipmesh.v1.AIPool
 	(*WorkerAck)(nil),                      // 42: sipmesh.v1.WorkerAck
-	(*CallEvent)(nil),                      // 43: sipmesh.v1.CallEvent
-	(*DialogAction)(nil),                   // 44: sipmesh.v1.DialogAction
-	(*DialogHangup)(nil),                   // 45: sipmesh.v1.DialogHangup
-	(*CallStarted)(nil),                    // 46: sipmesh.v1.CallStarted
-	(*CallAnswered)(nil),                   // 47: sipmesh.v1.CallAnswered
-	(*CallRecordingDone)(nil),              // 48: sipmesh.v1.CallRecordingDone
-	(*CallEnded)(nil),                      // 49: sipmesh.v1.CallEnded
-	(*CallEventsAck)(nil),                  // 50: sipmesh.v1.CallEventsAck
-	(*AdminTapCallRequest)(nil),            // 51: sipmesh.v1.AdminTapCallRequest
-	(*SipTraceRequest)(nil),                // 52: sipmesh.v1.SipTraceRequest
-	(*SipTraceMessage)(nil),                // 53: sipmesh.v1.SipTraceMessage
-	(*SubscribeEventsRequest)(nil),         // 54: sipmesh.v1.SubscribeEventsRequest
-	(*ListCallsRequest)(nil),               // 55: sipmesh.v1.ListCallsRequest
-	(*ListCallsResponse)(nil),              // 56: sipmesh.v1.ListCallsResponse
-	(*CallSummary)(nil),                    // 57: sipmesh.v1.CallSummary
-	(*DescribeCallRequest)(nil),            // 58: sipmesh.v1.DescribeCallRequest
-	(*CallDetail)(nil),                     // 59: sipmesh.v1.CallDetail
-	(*ListWorkersRequest)(nil),             // 60: sipmesh.v1.ListWorkersRequest
-	(*ListWorkersResponse)(nil),            // 61: sipmesh.v1.ListWorkersResponse
-	(*WorkerSummary)(nil),                  // 62: sipmesh.v1.WorkerSummary
-	(*DescribeWorkerRequest)(nil),          // 63: sipmesh.v1.DescribeWorkerRequest
-	(*WorkerDetail)(nil),                   // 64: sipmesh.v1.WorkerDetail
-	(*ForceReleaseCallRequest)(nil),        // 65: sipmesh.v1.ForceReleaseCallRequest
-	(*ForceReleaseCallResponse)(nil),       // 66: sipmesh.v1.ForceReleaseCallResponse
-	(*DrainWorkerRequest)(nil),             // 67: sipmesh.v1.DrainWorkerRequest
-	(*DrainWorkerResponse)(nil),            // 68: sipmesh.v1.DrainWorkerResponse
-	(*TransferCallRequest)(nil),            // 69: sipmesh.v1.TransferCallRequest
-	(*TransferCallResponse)(nil),           // 70: sipmesh.v1.TransferCallResponse
-	(*DescribeTrunkRequest)(nil),           // 71: sipmesh.v1.DescribeTrunkRequest
-	(*DescribeTrunkResponse)(nil),          // 72: sipmesh.v1.DescribeTrunkResponse
-	(*OriginateCallRequest)(nil),           // 73: sipmesh.v1.OriginateCallRequest
-	(*OriginateCallResponse)(nil),          // 74: sipmesh.v1.OriginateCallResponse
-	(*GetCPSStatusRequest)(nil),            // 75: sipmesh.v1.GetCPSStatusRequest
-	(*CPSBucket)(nil),                      // 76: sipmesh.v1.CPSBucket
-	(*ConcurrencyBucket)(nil),              // 77: sipmesh.v1.ConcurrencyBucket
-	(*GetCPSStatusResponse)(nil),           // 78: sipmesh.v1.GetCPSStatusResponse
-	(*GetCapabilityRequest)(nil),           // 79: sipmesh.v1.GetCapabilityRequest
-	(*Capability)(nil),                     // 80: sipmesh.v1.Capability
-	(*Voice)(nil),                          // 81: sipmesh.v1.Voice
-	(*SynthesizeRequest)(nil),              // 82: sipmesh.v1.SynthesizeRequest
-	(*SynthesizeResponse)(nil),             // 83: sipmesh.v1.SynthesizeResponse
-	(*AudioFrame)(nil),                     // 84: sipmesh.v1.AudioFrame
-	(*TranscribeResponse)(nil),             // 85: sipmesh.v1.TranscribeResponse
-	(*CallDTMF)(nil),                       // 86: sipmesh.v1.CallDTMF
-	(*CallTranscript)(nil),                 // 87: sipmesh.v1.CallTranscript
-	(*ChatMessage)(nil),                    // 88: sipmesh.v1.ChatMessage
-	(*ChatRequest)(nil),                    // 89: sipmesh.v1.ChatRequest
-	(*ChatResponse)(nil),                   // 90: sipmesh.v1.ChatResponse
-	(*ChatStreamChunk)(nil),                // 91: sipmesh.v1.ChatStreamChunk
-	(*ConfigSet)(nil),                      // 92: sipmesh.v1.ConfigSet
-	(*ApplyConfigSetRequest)(nil),          // 93: sipmesh.v1.ApplyConfigSetRequest
-	(*ApplyConfigSetResponse)(nil),         // 94: sipmesh.v1.ApplyConfigSetResponse
-	(*GetConfigSetRequest)(nil),            // 95: sipmesh.v1.GetConfigSetRequest
-	(*ListVersionsRequest)(nil),            // 96: sipmesh.v1.ListVersionsRequest
-	(*ListVersionsResponse)(nil),           // 97: sipmesh.v1.ListVersionsResponse
-	(*ConfigSetMeta)(nil),                  // 98: sipmesh.v1.ConfigSetMeta
-	(*RollbackConfigSetRequest)(nil),       // 99: sipmesh.v1.RollbackConfigSetRequest
-	(*SubscribeConfigRequest)(nil),         // 100: sipmesh.v1.SubscribeConfigRequest
-	(*GetClientEndpointsRequest)(nil),      // 101: sipmesh.v1.GetClientEndpointsRequest
-	(*GetClientEndpointsResponse)(nil),     // 102: sipmesh.v1.GetClientEndpointsResponse
-	(*IceServer)(nil),                      // 103: sipmesh.v1.IceServer
-	nil,                                    // 104: sipmesh.v1.CallRecordingDone.CustomFieldsEntry
-	nil,                                    // 105: sipmesh.v1.CallEnded.CustomFieldsEntry
-	(*timestamppb.Timestamp)(nil),          // 106: google.protobuf.Timestamp
+	(*CallOperator)(nil),                   // 43: sipmesh.v1.CallOperator
+	(*CallEvent)(nil),                      // 44: sipmesh.v1.CallEvent
+	(*DialogAction)(nil),                   // 45: sipmesh.v1.DialogAction
+	(*DialogHangup)(nil),                   // 46: sipmesh.v1.DialogHangup
+	(*CallStarted)(nil),                    // 47: sipmesh.v1.CallStarted
+	(*CallAnswered)(nil),                   // 48: sipmesh.v1.CallAnswered
+	(*CallRecordingDone)(nil),              // 49: sipmesh.v1.CallRecordingDone
+	(*CallEnded)(nil),                      // 50: sipmesh.v1.CallEnded
+	(*CallEventsAck)(nil),                  // 51: sipmesh.v1.CallEventsAck
+	(*AdminTapCallRequest)(nil),            // 52: sipmesh.v1.AdminTapCallRequest
+	(*SipTraceRequest)(nil),                // 53: sipmesh.v1.SipTraceRequest
+	(*SipTraceMessage)(nil),                // 54: sipmesh.v1.SipTraceMessage
+	(*SubscribeEventsRequest)(nil),         // 55: sipmesh.v1.SubscribeEventsRequest
+	(*ListCallsRequest)(nil),               // 56: sipmesh.v1.ListCallsRequest
+	(*ListCallsResponse)(nil),              // 57: sipmesh.v1.ListCallsResponse
+	(*CallSummary)(nil),                    // 58: sipmesh.v1.CallSummary
+	(*DescribeCallRequest)(nil),            // 59: sipmesh.v1.DescribeCallRequest
+	(*CallDetail)(nil),                     // 60: sipmesh.v1.CallDetail
+	(*ListWorkersRequest)(nil),             // 61: sipmesh.v1.ListWorkersRequest
+	(*ListWorkersResponse)(nil),            // 62: sipmesh.v1.ListWorkersResponse
+	(*WorkerSummary)(nil),                  // 63: sipmesh.v1.WorkerSummary
+	(*DescribeWorkerRequest)(nil),          // 64: sipmesh.v1.DescribeWorkerRequest
+	(*WorkerDetail)(nil),                   // 65: sipmesh.v1.WorkerDetail
+	(*ForceReleaseCallRequest)(nil),        // 66: sipmesh.v1.ForceReleaseCallRequest
+	(*ForceReleaseCallResponse)(nil),       // 67: sipmesh.v1.ForceReleaseCallResponse
+	(*DrainWorkerRequest)(nil),             // 68: sipmesh.v1.DrainWorkerRequest
+	(*DrainWorkerResponse)(nil),            // 69: sipmesh.v1.DrainWorkerResponse
+	(*TransferCallRequest)(nil),            // 70: sipmesh.v1.TransferCallRequest
+	(*TransferCallResponse)(nil),           // 71: sipmesh.v1.TransferCallResponse
+	(*DescribeTrunkRequest)(nil),           // 72: sipmesh.v1.DescribeTrunkRequest
+	(*DescribeTrunkResponse)(nil),          // 73: sipmesh.v1.DescribeTrunkResponse
+	(*OriginateCallRequest)(nil),           // 74: sipmesh.v1.OriginateCallRequest
+	(*OriginateCallResponse)(nil),          // 75: sipmesh.v1.OriginateCallResponse
+	(*GetCPSStatusRequest)(nil),            // 76: sipmesh.v1.GetCPSStatusRequest
+	(*CPSBucket)(nil),                      // 77: sipmesh.v1.CPSBucket
+	(*ConcurrencyBucket)(nil),              // 78: sipmesh.v1.ConcurrencyBucket
+	(*GetCPSStatusResponse)(nil),           // 79: sipmesh.v1.GetCPSStatusResponse
+	(*GetCapabilityRequest)(nil),           // 80: sipmesh.v1.GetCapabilityRequest
+	(*Capability)(nil),                     // 81: sipmesh.v1.Capability
+	(*Voice)(nil),                          // 82: sipmesh.v1.Voice
+	(*SynthesizeRequest)(nil),              // 83: sipmesh.v1.SynthesizeRequest
+	(*SynthesizeResponse)(nil),             // 84: sipmesh.v1.SynthesizeResponse
+	(*AudioFrame)(nil),                     // 85: sipmesh.v1.AudioFrame
+	(*TranscribeResponse)(nil),             // 86: sipmesh.v1.TranscribeResponse
+	(*CallDTMF)(nil),                       // 87: sipmesh.v1.CallDTMF
+	(*CallTranscript)(nil),                 // 88: sipmesh.v1.CallTranscript
+	(*ChatMessage)(nil),                    // 89: sipmesh.v1.ChatMessage
+	(*ChatRequest)(nil),                    // 90: sipmesh.v1.ChatRequest
+	(*ChatResponse)(nil),                   // 91: sipmesh.v1.ChatResponse
+	(*ChatStreamChunk)(nil),                // 92: sipmesh.v1.ChatStreamChunk
+	(*ConfigSet)(nil),                      // 93: sipmesh.v1.ConfigSet
+	(*ApplyConfigSetRequest)(nil),          // 94: sipmesh.v1.ApplyConfigSetRequest
+	(*ApplyConfigSetResponse)(nil),         // 95: sipmesh.v1.ApplyConfigSetResponse
+	(*GetConfigSetRequest)(nil),            // 96: sipmesh.v1.GetConfigSetRequest
+	(*ListVersionsRequest)(nil),            // 97: sipmesh.v1.ListVersionsRequest
+	(*ListVersionsResponse)(nil),           // 98: sipmesh.v1.ListVersionsResponse
+	(*ConfigSetMeta)(nil),                  // 99: sipmesh.v1.ConfigSetMeta
+	(*RollbackConfigSetRequest)(nil),       // 100: sipmesh.v1.RollbackConfigSetRequest
+	(*SubscribeConfigRequest)(nil),         // 101: sipmesh.v1.SubscribeConfigRequest
+	(*GetClientEndpointsRequest)(nil),      // 102: sipmesh.v1.GetClientEndpointsRequest
+	(*GetClientEndpointsResponse)(nil),     // 103: sipmesh.v1.GetClientEndpointsResponse
+	(*IceServer)(nil),                      // 104: sipmesh.v1.IceServer
+	nil,                                    // 105: sipmesh.v1.CallRecordingDone.CustomFieldsEntry
+	nil,                                    // 106: sipmesh.v1.CallEnded.CustomFieldsEntry
+	(*timestamppb.Timestamp)(nil),          // 107: google.protobuf.Timestamp
 }
 var file_sipmesh_v1_sipmesh_proto_depIdxs = []int32{
-	106, // 0: sipmesh.v1.PublishCallSignalRequest.ts:type_name -> google.protobuf.Timestamp
-	5,   // 1: sipmesh.v1.PublishCallSignalRequest.kind:type_name -> sipmesh.v1.PublishCallSignalRequest.Kind
-	0,   // 2: sipmesh.v1.SetCallHoldRequest.mode:type_name -> sipmesh.v1.HoldMode
-	1,   // 3: sipmesh.v1.StartCallRequest.flow:type_name -> sipmesh.v1.CallFlow
-	0,   // 4: sipmesh.v1.EdgeSetCallHoldRequest.mode:type_name -> sipmesh.v1.HoldMode
-	2,   // 5: sipmesh.v1.TapFrame.direction:type_name -> sipmesh.v1.TapDirection
-	41,  // 6: sipmesh.v1.WorkerHello.ai_pools:type_name -> sipmesh.v1.AIPool
-	106, // 7: sipmesh.v1.CallEvent.ts:type_name -> google.protobuf.Timestamp
-	46,  // 8: sipmesh.v1.CallEvent.started:type_name -> sipmesh.v1.CallStarted
-	47,  // 9: sipmesh.v1.CallEvent.answered:type_name -> sipmesh.v1.CallAnswered
-	48,  // 10: sipmesh.v1.CallEvent.recording_done:type_name -> sipmesh.v1.CallRecordingDone
-	49,  // 11: sipmesh.v1.CallEvent.ended:type_name -> sipmesh.v1.CallEnded
-	87,  // 12: sipmesh.v1.CallEvent.transcript:type_name -> sipmesh.v1.CallTranscript
-	86,  // 13: sipmesh.v1.CallEvent.dtmf:type_name -> sipmesh.v1.CallDTMF
-	44,  // 14: sipmesh.v1.CallEvent.dialog_action:type_name -> sipmesh.v1.DialogAction
-	45,  // 15: sipmesh.v1.DialogAction.hangup:type_name -> sipmesh.v1.DialogHangup
-	104, // 16: sipmesh.v1.CallRecordingDone.custom_fields:type_name -> sipmesh.v1.CallRecordingDone.CustomFieldsEntry
-	105, // 17: sipmesh.v1.CallEnded.custom_fields:type_name -> sipmesh.v1.CallEnded.CustomFieldsEntry
-	3,   // 18: sipmesh.v1.SipTraceMessage.direction:type_name -> sipmesh.v1.SipDirection
-	57,  // 19: sipmesh.v1.ListCallsResponse.calls:type_name -> sipmesh.v1.CallSummary
-	57,  // 20: sipmesh.v1.CallDetail.call:type_name -> sipmesh.v1.CallSummary
-	62,  // 21: sipmesh.v1.CallDetail.worker:type_name -> sipmesh.v1.WorkerSummary
-	62,  // 22: sipmesh.v1.ListWorkersResponse.workers:type_name -> sipmesh.v1.WorkerSummary
-	62,  // 23: sipmesh.v1.WorkerDetail.worker:type_name -> sipmesh.v1.WorkerSummary
-	6,   // 24: sipmesh.v1.TransferCallRequest.mode:type_name -> sipmesh.v1.TransferCallRequest.Mode
-	76,  // 25: sipmesh.v1.GetCPSStatusResponse.cps:type_name -> sipmesh.v1.CPSBucket
-	77,  // 26: sipmesh.v1.GetCPSStatusResponse.concurrency:type_name -> sipmesh.v1.ConcurrencyBucket
-	81,  // 27: sipmesh.v1.Capability.voices:type_name -> sipmesh.v1.Voice
-	4,   // 28: sipmesh.v1.SynthesizeRequest.codec:type_name -> sipmesh.v1.Codec
-	7,   // 29: sipmesh.v1.ChatMessage.role:type_name -> sipmesh.v1.ChatMessage.Role
-	88,  // 30: sipmesh.v1.ChatRequest.messages:type_name -> sipmesh.v1.ChatMessage
-	4,   // 31: sipmesh.v1.ChatRequest.output_codec:type_name -> sipmesh.v1.Codec
-	4,   // 32: sipmesh.v1.ChatStreamChunk.audio_codec:type_name -> sipmesh.v1.Codec
-	106, // 33: sipmesh.v1.ConfigSet.created_at:type_name -> google.protobuf.Timestamp
-	98,  // 34: sipmesh.v1.ListVersionsResponse.versions:type_name -> sipmesh.v1.ConfigSetMeta
-	106, // 35: sipmesh.v1.ConfigSetMeta.created_at:type_name -> google.protobuf.Timestamp
-	103, // 36: sipmesh.v1.GetClientEndpointsResponse.ice_servers:type_name -> sipmesh.v1.IceServer
-	8,   // 37: sipmesh.v1.Scheduler.AllocateCall:input_type -> sipmesh.v1.AllocateCallRequest
-	10,  // 38: sipmesh.v1.Scheduler.ReleaseCall:input_type -> sipmesh.v1.ReleaseCallRequest
-	14,  // 39: sipmesh.v1.Scheduler.SetCallRemote:input_type -> sipmesh.v1.SetCallRemoteRequest
-	11,  // 40: sipmesh.v1.Scheduler.PublishCallSignal:input_type -> sipmesh.v1.PublishCallSignalRequest
-	16,  // 41: sipmesh.v1.Scheduler.BridgeCalls:input_type -> sipmesh.v1.BridgeCallsRequest
-	18,  // 42: sipmesh.v1.Scheduler.SetCallHold:input_type -> sipmesh.v1.SetCallHoldRequest
-	20,  // 43: sipmesh.v1.Scheduler.SetCallCustomField:input_type -> sipmesh.v1.SetCallCustomFieldRequest
-	22,  // 44: sipmesh.v1.Scheduler.SwitchCallCodec:input_type -> sipmesh.v1.SwitchCallCodecRequest
-	24,  // 45: sipmesh.v1.Edge.StartCall:input_type -> sipmesh.v1.StartCallRequest
-	26,  // 46: sipmesh.v1.Edge.CancelCall:input_type -> sipmesh.v1.CancelCallRequest
-	28,  // 47: sipmesh.v1.Edge.SetRemote:input_type -> sipmesh.v1.SetRemoteRequest
-	38,  // 48: sipmesh.v1.Edge.TapCall:input_type -> sipmesh.v1.TapCallRequest
-	30,  // 49: sipmesh.v1.Edge.BridgeCalls:input_type -> sipmesh.v1.EdgeBridgeCallsRequest
-	32,  // 50: sipmesh.v1.Edge.SetCallHold:input_type -> sipmesh.v1.EdgeSetCallHoldRequest
-	34,  // 51: sipmesh.v1.Edge.SwitchCallCodec:input_type -> sipmesh.v1.EdgeSwitchCallCodecRequest
-	36,  // 52: sipmesh.v1.Edge.SetCallCustomField:input_type -> sipmesh.v1.EdgeSetCallCustomFieldRequest
-	40,  // 53: sipmesh.v1.Registry.Register:input_type -> sipmesh.v1.WorkerHello
-	43,  // 54: sipmesh.v1.Registry.CallEvents:input_type -> sipmesh.v1.CallEvent
-	55,  // 55: sipmesh.v1.Admin.ListCalls:input_type -> sipmesh.v1.ListCallsRequest
-	58,  // 56: sipmesh.v1.Admin.DescribeCall:input_type -> sipmesh.v1.DescribeCallRequest
-	60,  // 57: sipmesh.v1.Admin.ListWorkers:input_type -> sipmesh.v1.ListWorkersRequest
-	63,  // 58: sipmesh.v1.Admin.DescribeWorker:input_type -> sipmesh.v1.DescribeWorkerRequest
-	54,  // 59: sipmesh.v1.Admin.SubscribeEvents:input_type -> sipmesh.v1.SubscribeEventsRequest
-	65,  // 60: sipmesh.v1.Admin.ForceReleaseCall:input_type -> sipmesh.v1.ForceReleaseCallRequest
-	67,  // 61: sipmesh.v1.Admin.DrainWorker:input_type -> sipmesh.v1.DrainWorkerRequest
-	51,  // 62: sipmesh.v1.Admin.TapCall:input_type -> sipmesh.v1.AdminTapCallRequest
-	52,  // 63: sipmesh.v1.SipTrace.Subscribe:input_type -> sipmesh.v1.SipTraceRequest
-	73,  // 64: sipmesh.v1.ProxyControl.OriginateCall:input_type -> sipmesh.v1.OriginateCallRequest
-	75,  // 65: sipmesh.v1.ProxyControl.GetCPSStatus:input_type -> sipmesh.v1.GetCPSStatusRequest
-	101, // 66: sipmesh.v1.ProxyControl.GetClientEndpoints:input_type -> sipmesh.v1.GetClientEndpointsRequest
-	71,  // 67: sipmesh.v1.ProxyControl.DescribeTrunk:input_type -> sipmesh.v1.DescribeTrunkRequest
-	69,  // 68: sipmesh.v1.ProxyControl.TransferCall:input_type -> sipmesh.v1.TransferCallRequest
-	82,  // 69: sipmesh.v1.Pipeline.Synthesize:input_type -> sipmesh.v1.SynthesizeRequest
-	84,  // 70: sipmesh.v1.Pipeline.Transcribe:input_type -> sipmesh.v1.AudioFrame
-	79,  // 71: sipmesh.v1.Pipeline.GetCapability:input_type -> sipmesh.v1.GetCapabilityRequest
-	89,  // 72: sipmesh.v1.Pipeline.Chat:input_type -> sipmesh.v1.ChatRequest
-	89,  // 73: sipmesh.v1.Pipeline.ChatStream:input_type -> sipmesh.v1.ChatRequest
-	93,  // 74: sipmesh.v1.Config.ApplyConfigSet:input_type -> sipmesh.v1.ApplyConfigSetRequest
-	95,  // 75: sipmesh.v1.Config.GetConfigSet:input_type -> sipmesh.v1.GetConfigSetRequest
-	96,  // 76: sipmesh.v1.Config.ListVersions:input_type -> sipmesh.v1.ListVersionsRequest
-	99,  // 77: sipmesh.v1.Config.RollbackConfigSet:input_type -> sipmesh.v1.RollbackConfigSetRequest
-	100, // 78: sipmesh.v1.Config.Subscribe:input_type -> sipmesh.v1.SubscribeConfigRequest
-	9,   // 79: sipmesh.v1.Scheduler.AllocateCall:output_type -> sipmesh.v1.AllocateCallResponse
-	13,  // 80: sipmesh.v1.Scheduler.ReleaseCall:output_type -> sipmesh.v1.ReleaseCallResponse
-	15,  // 81: sipmesh.v1.Scheduler.SetCallRemote:output_type -> sipmesh.v1.SetCallRemoteResponse
-	12,  // 82: sipmesh.v1.Scheduler.PublishCallSignal:output_type -> sipmesh.v1.PublishCallSignalResponse
-	17,  // 83: sipmesh.v1.Scheduler.BridgeCalls:output_type -> sipmesh.v1.BridgeCallsResponse
-	19,  // 84: sipmesh.v1.Scheduler.SetCallHold:output_type -> sipmesh.v1.SetCallHoldResponse
-	21,  // 85: sipmesh.v1.Scheduler.SetCallCustomField:output_type -> sipmesh.v1.SetCallCustomFieldResponse
-	23,  // 86: sipmesh.v1.Scheduler.SwitchCallCodec:output_type -> sipmesh.v1.SwitchCallCodecResponse
-	25,  // 87: sipmesh.v1.Edge.StartCall:output_type -> sipmesh.v1.StartCallResponse
-	27,  // 88: sipmesh.v1.Edge.CancelCall:output_type -> sipmesh.v1.CancelCallResponse
-	29,  // 89: sipmesh.v1.Edge.SetRemote:output_type -> sipmesh.v1.SetRemoteResponse
-	39,  // 90: sipmesh.v1.Edge.TapCall:output_type -> sipmesh.v1.TapFrame
-	31,  // 91: sipmesh.v1.Edge.BridgeCalls:output_type -> sipmesh.v1.EdgeBridgeCallsResponse
-	33,  // 92: sipmesh.v1.Edge.SetCallHold:output_type -> sipmesh.v1.EdgeSetCallHoldResponse
-	35,  // 93: sipmesh.v1.Edge.SwitchCallCodec:output_type -> sipmesh.v1.EdgeSwitchCallCodecResponse
-	37,  // 94: sipmesh.v1.Edge.SetCallCustomField:output_type -> sipmesh.v1.EdgeSetCallCustomFieldResponse
-	42,  // 95: sipmesh.v1.Registry.Register:output_type -> sipmesh.v1.WorkerAck
-	50,  // 96: sipmesh.v1.Registry.CallEvents:output_type -> sipmesh.v1.CallEventsAck
-	56,  // 97: sipmesh.v1.Admin.ListCalls:output_type -> sipmesh.v1.ListCallsResponse
-	59,  // 98: sipmesh.v1.Admin.DescribeCall:output_type -> sipmesh.v1.CallDetail
-	61,  // 99: sipmesh.v1.Admin.ListWorkers:output_type -> sipmesh.v1.ListWorkersResponse
-	64,  // 100: sipmesh.v1.Admin.DescribeWorker:output_type -> sipmesh.v1.WorkerDetail
-	43,  // 101: sipmesh.v1.Admin.SubscribeEvents:output_type -> sipmesh.v1.CallEvent
-	66,  // 102: sipmesh.v1.Admin.ForceReleaseCall:output_type -> sipmesh.v1.ForceReleaseCallResponse
-	68,  // 103: sipmesh.v1.Admin.DrainWorker:output_type -> sipmesh.v1.DrainWorkerResponse
-	39,  // 104: sipmesh.v1.Admin.TapCall:output_type -> sipmesh.v1.TapFrame
-	53,  // 105: sipmesh.v1.SipTrace.Subscribe:output_type -> sipmesh.v1.SipTraceMessage
-	74,  // 106: sipmesh.v1.ProxyControl.OriginateCall:output_type -> sipmesh.v1.OriginateCallResponse
-	78,  // 107: sipmesh.v1.ProxyControl.GetCPSStatus:output_type -> sipmesh.v1.GetCPSStatusResponse
-	102, // 108: sipmesh.v1.ProxyControl.GetClientEndpoints:output_type -> sipmesh.v1.GetClientEndpointsResponse
-	72,  // 109: sipmesh.v1.ProxyControl.DescribeTrunk:output_type -> sipmesh.v1.DescribeTrunkResponse
-	70,  // 110: sipmesh.v1.ProxyControl.TransferCall:output_type -> sipmesh.v1.TransferCallResponse
-	83,  // 111: sipmesh.v1.Pipeline.Synthesize:output_type -> sipmesh.v1.SynthesizeResponse
-	85,  // 112: sipmesh.v1.Pipeline.Transcribe:output_type -> sipmesh.v1.TranscribeResponse
-	80,  // 113: sipmesh.v1.Pipeline.GetCapability:output_type -> sipmesh.v1.Capability
-	90,  // 114: sipmesh.v1.Pipeline.Chat:output_type -> sipmesh.v1.ChatResponse
-	91,  // 115: sipmesh.v1.Pipeline.ChatStream:output_type -> sipmesh.v1.ChatStreamChunk
-	94,  // 116: sipmesh.v1.Config.ApplyConfigSet:output_type -> sipmesh.v1.ApplyConfigSetResponse
-	92,  // 117: sipmesh.v1.Config.GetConfigSet:output_type -> sipmesh.v1.ConfigSet
-	97,  // 118: sipmesh.v1.Config.ListVersions:output_type -> sipmesh.v1.ListVersionsResponse
-	94,  // 119: sipmesh.v1.Config.RollbackConfigSet:output_type -> sipmesh.v1.ApplyConfigSetResponse
-	92,  // 120: sipmesh.v1.Config.Subscribe:output_type -> sipmesh.v1.ConfigSet
-	79,  // [79:121] is the sub-list for method output_type
-	37,  // [37:79] is the sub-list for method input_type
-	37,  // [37:37] is the sub-list for extension type_name
-	37,  // [37:37] is the sub-list for extension extendee
-	0,   // [0:37] is the sub-list for field type_name
+	43,  // 0: sipmesh.v1.AllocateCallRequest.operator:type_name -> sipmesh.v1.CallOperator
+	107, // 1: sipmesh.v1.PublishCallSignalRequest.ts:type_name -> google.protobuf.Timestamp
+	5,   // 2: sipmesh.v1.PublishCallSignalRequest.kind:type_name -> sipmesh.v1.PublishCallSignalRequest.Kind
+	0,   // 3: sipmesh.v1.SetCallHoldRequest.mode:type_name -> sipmesh.v1.HoldMode
+	1,   // 4: sipmesh.v1.StartCallRequest.flow:type_name -> sipmesh.v1.CallFlow
+	0,   // 5: sipmesh.v1.EdgeSetCallHoldRequest.mode:type_name -> sipmesh.v1.HoldMode
+	2,   // 6: sipmesh.v1.TapFrame.direction:type_name -> sipmesh.v1.TapDirection
+	41,  // 7: sipmesh.v1.WorkerHello.ai_pools:type_name -> sipmesh.v1.AIPool
+	107, // 8: sipmesh.v1.CallEvent.ts:type_name -> google.protobuf.Timestamp
+	43,  // 9: sipmesh.v1.CallEvent.operator:type_name -> sipmesh.v1.CallOperator
+	47,  // 10: sipmesh.v1.CallEvent.started:type_name -> sipmesh.v1.CallStarted
+	48,  // 11: sipmesh.v1.CallEvent.answered:type_name -> sipmesh.v1.CallAnswered
+	49,  // 12: sipmesh.v1.CallEvent.recording_done:type_name -> sipmesh.v1.CallRecordingDone
+	50,  // 13: sipmesh.v1.CallEvent.ended:type_name -> sipmesh.v1.CallEnded
+	88,  // 14: sipmesh.v1.CallEvent.transcript:type_name -> sipmesh.v1.CallTranscript
+	87,  // 15: sipmesh.v1.CallEvent.dtmf:type_name -> sipmesh.v1.CallDTMF
+	45,  // 16: sipmesh.v1.CallEvent.dialog_action:type_name -> sipmesh.v1.DialogAction
+	46,  // 17: sipmesh.v1.DialogAction.hangup:type_name -> sipmesh.v1.DialogHangup
+	105, // 18: sipmesh.v1.CallRecordingDone.custom_fields:type_name -> sipmesh.v1.CallRecordingDone.CustomFieldsEntry
+	106, // 19: sipmesh.v1.CallEnded.custom_fields:type_name -> sipmesh.v1.CallEnded.CustomFieldsEntry
+	3,   // 20: sipmesh.v1.SipTraceMessage.direction:type_name -> sipmesh.v1.SipDirection
+	58,  // 21: sipmesh.v1.ListCallsResponse.calls:type_name -> sipmesh.v1.CallSummary
+	43,  // 22: sipmesh.v1.CallSummary.operator:type_name -> sipmesh.v1.CallOperator
+	58,  // 23: sipmesh.v1.CallDetail.call:type_name -> sipmesh.v1.CallSummary
+	63,  // 24: sipmesh.v1.CallDetail.worker:type_name -> sipmesh.v1.WorkerSummary
+	63,  // 25: sipmesh.v1.ListWorkersResponse.workers:type_name -> sipmesh.v1.WorkerSummary
+	63,  // 26: sipmesh.v1.WorkerDetail.worker:type_name -> sipmesh.v1.WorkerSummary
+	6,   // 27: sipmesh.v1.TransferCallRequest.mode:type_name -> sipmesh.v1.TransferCallRequest.Mode
+	43,  // 28: sipmesh.v1.OriginateCallResponse.answered_by:type_name -> sipmesh.v1.CallOperator
+	77,  // 29: sipmesh.v1.GetCPSStatusResponse.cps:type_name -> sipmesh.v1.CPSBucket
+	78,  // 30: sipmesh.v1.GetCPSStatusResponse.concurrency:type_name -> sipmesh.v1.ConcurrencyBucket
+	82,  // 31: sipmesh.v1.Capability.voices:type_name -> sipmesh.v1.Voice
+	4,   // 32: sipmesh.v1.SynthesizeRequest.codec:type_name -> sipmesh.v1.Codec
+	7,   // 33: sipmesh.v1.ChatMessage.role:type_name -> sipmesh.v1.ChatMessage.Role
+	89,  // 34: sipmesh.v1.ChatRequest.messages:type_name -> sipmesh.v1.ChatMessage
+	4,   // 35: sipmesh.v1.ChatRequest.output_codec:type_name -> sipmesh.v1.Codec
+	4,   // 36: sipmesh.v1.ChatStreamChunk.audio_codec:type_name -> sipmesh.v1.Codec
+	107, // 37: sipmesh.v1.ConfigSet.created_at:type_name -> google.protobuf.Timestamp
+	99,  // 38: sipmesh.v1.ListVersionsResponse.versions:type_name -> sipmesh.v1.ConfigSetMeta
+	107, // 39: sipmesh.v1.ConfigSetMeta.created_at:type_name -> google.protobuf.Timestamp
+	104, // 40: sipmesh.v1.GetClientEndpointsResponse.ice_servers:type_name -> sipmesh.v1.IceServer
+	8,   // 41: sipmesh.v1.Scheduler.AllocateCall:input_type -> sipmesh.v1.AllocateCallRequest
+	10,  // 42: sipmesh.v1.Scheduler.ReleaseCall:input_type -> sipmesh.v1.ReleaseCallRequest
+	14,  // 43: sipmesh.v1.Scheduler.SetCallRemote:input_type -> sipmesh.v1.SetCallRemoteRequest
+	11,  // 44: sipmesh.v1.Scheduler.PublishCallSignal:input_type -> sipmesh.v1.PublishCallSignalRequest
+	16,  // 45: sipmesh.v1.Scheduler.BridgeCalls:input_type -> sipmesh.v1.BridgeCallsRequest
+	18,  // 46: sipmesh.v1.Scheduler.SetCallHold:input_type -> sipmesh.v1.SetCallHoldRequest
+	20,  // 47: sipmesh.v1.Scheduler.SetCallCustomField:input_type -> sipmesh.v1.SetCallCustomFieldRequest
+	22,  // 48: sipmesh.v1.Scheduler.SwitchCallCodec:input_type -> sipmesh.v1.SwitchCallCodecRequest
+	24,  // 49: sipmesh.v1.Edge.StartCall:input_type -> sipmesh.v1.StartCallRequest
+	26,  // 50: sipmesh.v1.Edge.CancelCall:input_type -> sipmesh.v1.CancelCallRequest
+	28,  // 51: sipmesh.v1.Edge.SetRemote:input_type -> sipmesh.v1.SetRemoteRequest
+	38,  // 52: sipmesh.v1.Edge.TapCall:input_type -> sipmesh.v1.TapCallRequest
+	30,  // 53: sipmesh.v1.Edge.BridgeCalls:input_type -> sipmesh.v1.EdgeBridgeCallsRequest
+	32,  // 54: sipmesh.v1.Edge.SetCallHold:input_type -> sipmesh.v1.EdgeSetCallHoldRequest
+	34,  // 55: sipmesh.v1.Edge.SwitchCallCodec:input_type -> sipmesh.v1.EdgeSwitchCallCodecRequest
+	36,  // 56: sipmesh.v1.Edge.SetCallCustomField:input_type -> sipmesh.v1.EdgeSetCallCustomFieldRequest
+	40,  // 57: sipmesh.v1.Registry.Register:input_type -> sipmesh.v1.WorkerHello
+	44,  // 58: sipmesh.v1.Registry.CallEvents:input_type -> sipmesh.v1.CallEvent
+	56,  // 59: sipmesh.v1.Admin.ListCalls:input_type -> sipmesh.v1.ListCallsRequest
+	59,  // 60: sipmesh.v1.Admin.DescribeCall:input_type -> sipmesh.v1.DescribeCallRequest
+	61,  // 61: sipmesh.v1.Admin.ListWorkers:input_type -> sipmesh.v1.ListWorkersRequest
+	64,  // 62: sipmesh.v1.Admin.DescribeWorker:input_type -> sipmesh.v1.DescribeWorkerRequest
+	55,  // 63: sipmesh.v1.Admin.SubscribeEvents:input_type -> sipmesh.v1.SubscribeEventsRequest
+	66,  // 64: sipmesh.v1.Admin.ForceReleaseCall:input_type -> sipmesh.v1.ForceReleaseCallRequest
+	68,  // 65: sipmesh.v1.Admin.DrainWorker:input_type -> sipmesh.v1.DrainWorkerRequest
+	52,  // 66: sipmesh.v1.Admin.TapCall:input_type -> sipmesh.v1.AdminTapCallRequest
+	53,  // 67: sipmesh.v1.SipTrace.Subscribe:input_type -> sipmesh.v1.SipTraceRequest
+	74,  // 68: sipmesh.v1.ProxyControl.OriginateCall:input_type -> sipmesh.v1.OriginateCallRequest
+	76,  // 69: sipmesh.v1.ProxyControl.GetCPSStatus:input_type -> sipmesh.v1.GetCPSStatusRequest
+	102, // 70: sipmesh.v1.ProxyControl.GetClientEndpoints:input_type -> sipmesh.v1.GetClientEndpointsRequest
+	72,  // 71: sipmesh.v1.ProxyControl.DescribeTrunk:input_type -> sipmesh.v1.DescribeTrunkRequest
+	70,  // 72: sipmesh.v1.ProxyControl.TransferCall:input_type -> sipmesh.v1.TransferCallRequest
+	83,  // 73: sipmesh.v1.Pipeline.Synthesize:input_type -> sipmesh.v1.SynthesizeRequest
+	85,  // 74: sipmesh.v1.Pipeline.Transcribe:input_type -> sipmesh.v1.AudioFrame
+	80,  // 75: sipmesh.v1.Pipeline.GetCapability:input_type -> sipmesh.v1.GetCapabilityRequest
+	90,  // 76: sipmesh.v1.Pipeline.Chat:input_type -> sipmesh.v1.ChatRequest
+	90,  // 77: sipmesh.v1.Pipeline.ChatStream:input_type -> sipmesh.v1.ChatRequest
+	94,  // 78: sipmesh.v1.Config.ApplyConfigSet:input_type -> sipmesh.v1.ApplyConfigSetRequest
+	96,  // 79: sipmesh.v1.Config.GetConfigSet:input_type -> sipmesh.v1.GetConfigSetRequest
+	97,  // 80: sipmesh.v1.Config.ListVersions:input_type -> sipmesh.v1.ListVersionsRequest
+	100, // 81: sipmesh.v1.Config.RollbackConfigSet:input_type -> sipmesh.v1.RollbackConfigSetRequest
+	101, // 82: sipmesh.v1.Config.Subscribe:input_type -> sipmesh.v1.SubscribeConfigRequest
+	9,   // 83: sipmesh.v1.Scheduler.AllocateCall:output_type -> sipmesh.v1.AllocateCallResponse
+	13,  // 84: sipmesh.v1.Scheduler.ReleaseCall:output_type -> sipmesh.v1.ReleaseCallResponse
+	15,  // 85: sipmesh.v1.Scheduler.SetCallRemote:output_type -> sipmesh.v1.SetCallRemoteResponse
+	12,  // 86: sipmesh.v1.Scheduler.PublishCallSignal:output_type -> sipmesh.v1.PublishCallSignalResponse
+	17,  // 87: sipmesh.v1.Scheduler.BridgeCalls:output_type -> sipmesh.v1.BridgeCallsResponse
+	19,  // 88: sipmesh.v1.Scheduler.SetCallHold:output_type -> sipmesh.v1.SetCallHoldResponse
+	21,  // 89: sipmesh.v1.Scheduler.SetCallCustomField:output_type -> sipmesh.v1.SetCallCustomFieldResponse
+	23,  // 90: sipmesh.v1.Scheduler.SwitchCallCodec:output_type -> sipmesh.v1.SwitchCallCodecResponse
+	25,  // 91: sipmesh.v1.Edge.StartCall:output_type -> sipmesh.v1.StartCallResponse
+	27,  // 92: sipmesh.v1.Edge.CancelCall:output_type -> sipmesh.v1.CancelCallResponse
+	29,  // 93: sipmesh.v1.Edge.SetRemote:output_type -> sipmesh.v1.SetRemoteResponse
+	39,  // 94: sipmesh.v1.Edge.TapCall:output_type -> sipmesh.v1.TapFrame
+	31,  // 95: sipmesh.v1.Edge.BridgeCalls:output_type -> sipmesh.v1.EdgeBridgeCallsResponse
+	33,  // 96: sipmesh.v1.Edge.SetCallHold:output_type -> sipmesh.v1.EdgeSetCallHoldResponse
+	35,  // 97: sipmesh.v1.Edge.SwitchCallCodec:output_type -> sipmesh.v1.EdgeSwitchCallCodecResponse
+	37,  // 98: sipmesh.v1.Edge.SetCallCustomField:output_type -> sipmesh.v1.EdgeSetCallCustomFieldResponse
+	42,  // 99: sipmesh.v1.Registry.Register:output_type -> sipmesh.v1.WorkerAck
+	51,  // 100: sipmesh.v1.Registry.CallEvents:output_type -> sipmesh.v1.CallEventsAck
+	57,  // 101: sipmesh.v1.Admin.ListCalls:output_type -> sipmesh.v1.ListCallsResponse
+	60,  // 102: sipmesh.v1.Admin.DescribeCall:output_type -> sipmesh.v1.CallDetail
+	62,  // 103: sipmesh.v1.Admin.ListWorkers:output_type -> sipmesh.v1.ListWorkersResponse
+	65,  // 104: sipmesh.v1.Admin.DescribeWorker:output_type -> sipmesh.v1.WorkerDetail
+	44,  // 105: sipmesh.v1.Admin.SubscribeEvents:output_type -> sipmesh.v1.CallEvent
+	67,  // 106: sipmesh.v1.Admin.ForceReleaseCall:output_type -> sipmesh.v1.ForceReleaseCallResponse
+	69,  // 107: sipmesh.v1.Admin.DrainWorker:output_type -> sipmesh.v1.DrainWorkerResponse
+	39,  // 108: sipmesh.v1.Admin.TapCall:output_type -> sipmesh.v1.TapFrame
+	54,  // 109: sipmesh.v1.SipTrace.Subscribe:output_type -> sipmesh.v1.SipTraceMessage
+	75,  // 110: sipmesh.v1.ProxyControl.OriginateCall:output_type -> sipmesh.v1.OriginateCallResponse
+	79,  // 111: sipmesh.v1.ProxyControl.GetCPSStatus:output_type -> sipmesh.v1.GetCPSStatusResponse
+	103, // 112: sipmesh.v1.ProxyControl.GetClientEndpoints:output_type -> sipmesh.v1.GetClientEndpointsResponse
+	73,  // 113: sipmesh.v1.ProxyControl.DescribeTrunk:output_type -> sipmesh.v1.DescribeTrunkResponse
+	71,  // 114: sipmesh.v1.ProxyControl.TransferCall:output_type -> sipmesh.v1.TransferCallResponse
+	84,  // 115: sipmesh.v1.Pipeline.Synthesize:output_type -> sipmesh.v1.SynthesizeResponse
+	86,  // 116: sipmesh.v1.Pipeline.Transcribe:output_type -> sipmesh.v1.TranscribeResponse
+	81,  // 117: sipmesh.v1.Pipeline.GetCapability:output_type -> sipmesh.v1.Capability
+	91,  // 118: sipmesh.v1.Pipeline.Chat:output_type -> sipmesh.v1.ChatResponse
+	92,  // 119: sipmesh.v1.Pipeline.ChatStream:output_type -> sipmesh.v1.ChatStreamChunk
+	95,  // 120: sipmesh.v1.Config.ApplyConfigSet:output_type -> sipmesh.v1.ApplyConfigSetResponse
+	93,  // 121: sipmesh.v1.Config.GetConfigSet:output_type -> sipmesh.v1.ConfigSet
+	98,  // 122: sipmesh.v1.Config.ListVersions:output_type -> sipmesh.v1.ListVersionsResponse
+	95,  // 123: sipmesh.v1.Config.RollbackConfigSet:output_type -> sipmesh.v1.ApplyConfigSetResponse
+	93,  // 124: sipmesh.v1.Config.Subscribe:output_type -> sipmesh.v1.ConfigSet
+	83,  // [83:125] is the sub-list for method output_type
+	41,  // [41:83] is the sub-list for method input_type
+	41,  // [41:41] is the sub-list for extension type_name
+	41,  // [41:41] is the sub-list for extension extendee
+	0,   // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_sipmesh_v1_sipmesh_proto_init() }
@@ -8050,7 +8302,7 @@ func file_sipmesh_v1_sipmesh_proto_init() {
 	if File_sipmesh_v1_sipmesh_proto != nil {
 		return
 	}
-	file_sipmesh_v1_sipmesh_proto_msgTypes[35].OneofWrappers = []any{
+	file_sipmesh_v1_sipmesh_proto_msgTypes[36].OneofWrappers = []any{
 		(*CallEvent_Started)(nil),
 		(*CallEvent_Answered)(nil),
 		(*CallEvent_RecordingDone)(nil),
@@ -8059,7 +8311,7 @@ func file_sipmesh_v1_sipmesh_proto_init() {
 		(*CallEvent_Dtmf)(nil),
 		(*CallEvent_DialogAction)(nil),
 	}
-	file_sipmesh_v1_sipmesh_proto_msgTypes[36].OneofWrappers = []any{
+	file_sipmesh_v1_sipmesh_proto_msgTypes[37].OneofWrappers = []any{
 		(*DialogAction_Hangup)(nil),
 	}
 	type x struct{}
@@ -8068,7 +8320,7 @@ func file_sipmesh_v1_sipmesh_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sipmesh_v1_sipmesh_proto_rawDesc), len(file_sipmesh_v1_sipmesh_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   98,
+			NumMessages:   99,
 			NumExtensions: 0,
 			NumServices:   8,
 		},

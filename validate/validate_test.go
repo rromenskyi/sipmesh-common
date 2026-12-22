@@ -401,3 +401,94 @@ func TestOperatorConfig_TrunkNationalFormat(t *testing.T) {
 		})
 	}
 }
+
+// TestOperatorConfig_DialOperatorUsers — a dial step may narrow the
+// operator fan-out to chosen users of the trunk. The list only makes
+// sense next to operator_group_trunk, and each entry is non-empty and
+// unique.
+func TestOperatorConfig_DialOperatorUsers(t *testing.T) {
+	cases := []struct {
+		name     string
+		dial     *sipmeshapiv1.DialStep
+		wantErr  string // substring of the expected diagnostic; "" = valid
+		wantPath string // JSON-pointer suffix under the dial step
+	}{
+		{
+			name:     "list without a group target",
+			dial:     &sipmeshapiv1.DialStep{Callee: "+12025550100", OperatorUsers: []string{"101"}},
+			wantErr:  "operator_users requires operator_group_trunk",
+			wantPath: "/operator_users",
+		},
+		{
+			name:     "empty entry",
+			dial:     &sipmeshapiv1.DialStep{OperatorGroupTrunk: "phones", OperatorUsers: []string{"101", ""}},
+			wantErr:  "operator_users entry is empty",
+			wantPath: "/operator_users/1",
+		},
+		{
+			name:     "duplicate entry",
+			dial:     &sipmeshapiv1.DialStep{OperatorGroupTrunk: "phones", OperatorUsers: []string{"101", "102", "101"}},
+			wantErr:  "duplicate operator_users entry 101 (also at 0)",
+			wantPath: "/operator_users/2",
+		},
+		{
+			name: "no list rings everyone on the trunk",
+			dial: &sipmeshapiv1.DialStep{OperatorGroupTrunk: "phones"},
+		},
+		{
+			name: "chosen users",
+			dial: &sipmeshapiv1.DialStep{OperatorGroupTrunk: "phones", OperatorUsers: []string{"101", "102"}},
+		},
+		{
+			// One disabled softphone must not get the whole config rejected.
+			name: "user the trunk does not know",
+			dial: &sipmeshapiv1.DialStep{OperatorGroupTrunk: "phones", OperatorUsers: []string{"101", "999"}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// The same step at the top level and nested in a branch: a list
+			// that is wrong in one place is wrong in the other.
+			steps := []*sipmeshapiv1.PipelineStep{
+				{Dial: tc.dial},
+				{Branch: &sipmeshapiv1.BranchStep{DefaultSteps: []*sipmeshapiv1.PipelineStep{{Dial: tc.dial}}}},
+			}
+			diags := OperatorConfig(&sipmeshapiv1.OperatorConfig{
+				Trunks: []*sipmeshapiv1.Trunk{{
+					Id:    "phones",
+					Kind:  sipmeshapiv1.Trunk_KIND_REGISTER_INBOUND,
+					Realm: "phones.example.com",
+					InboundAuth: &sipmeshapiv1.InboundAuth{
+						Kind: sipmeshapiv1.InboundAuth_KIND_YAML,
+						Users: []*sipmeshapiv1.InboundAuthUser{
+							{User: "101", Password: "x"},
+							{User: "102", Password: "x"},
+						},
+					},
+				}},
+				Pipelines: []*sipmeshapiv1.Pipeline{{Name: "p", Steps: steps}},
+			})
+			var got []string
+			for _, d := range diags {
+				got = append(got, d.GetFieldPath()+": "+d.GetMessage())
+			}
+			if tc.wantErr == "" {
+				if len(got) != 0 {
+					t.Errorf("want no diagnostics, got:\n%s", strings.Join(got, "\n"))
+				}
+				return
+			}
+			for _, step := range []string{"/pipelines/0/steps/0/dial", "/pipelines/0/steps/1/branch/default_steps/0/dial"} {
+				var found bool
+				for _, d := range diags {
+					if d.GetFieldPath() == step+tc.wantPath && strings.Contains(d.GetMessage(), tc.wantErr) {
+						found = true
+					}
+				}
+				if !found {
+					t.Errorf("want %q at %s, got:\n%s", tc.wantErr, step+tc.wantPath, strings.Join(got, "\n"))
+				}
+			}
+		})
+	}
+}
